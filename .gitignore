@@ -1,0 +1,28 @@
+# Binaries & build artifacts
+dist/
+*.tar.gz
+*.sha256
+http.sock
+cache/
+build/
+out/
+log/
+*.log
+
+# Local notes
+.agents/
+
+# Signing keys (plugin.signer and plugin.signer.minisig are committed)
+*.key
+*.pub
+
+# Node / Webapp
+webapp/node_modules/
+webapp/dist/
+webapp/harness/public/plugin/
+
+# OS & Editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
