@@ -1,9 +1,8 @@
 <script setup lang="ts">
 // Follows app/src/components/Chart/AreaChart.vue of Nginx UI.
-import type { ApexOptions } from 'apexcharts'
 import { computed } from 'vue'
-import VueApexCharts from 'vue3-apexcharts'
-import { baseOptions, fontColor, SERIES_COLORS } from './chartTheme'
+import VChart from 'vue-echarts'
+import { areaOption } from './options'
 import type { ChartTheme } from './chartTheme'
 
 const props = defineProps<{
@@ -12,30 +11,12 @@ const props = defineProps<{
   yFormatter?: (value: number) => string
 }>()
 
-const options = computed<ApexOptions>(() => {
-  const base = baseOptions(props.theme)
-  const font = fontColor(props.theme)
-  return {
-    ...base,
-    chart: { ...base.chart, type: 'area' },
-    colors: SERIES_COLORS,
-    fill: { gradient: { shade: 'light' } },
-    stroke: { curve: 'smooth', width: 0 },
-    markers: { size: props.series[0]?.data.length === 1 ? 5 : 0 },
-    xaxis: {
-      type: 'datetime',
-      labels: { datetimeUTC: false, style: { colors: font } },
-    },
-    yaxis: {
-      min: 0,
-      tickAmount: 4,
-      labels: { style: { colors: font }, formatter: props.yFormatter },
-    },
-  }
-})
+const option = computed(() => areaOption(props.series, props.theme, props.yFormatter))
 </script>
 
 <template>
-  <!-- Use theme as key to rerender the chart when theme changes, like Nginx UI does. -->
-  <VueApexCharts :key="theme" type="area" height="260" :options="options" :series="series" />
+  <!-- Use theme as key to rerender the chart when theme changes, like Nginx UI does.
+       autoresize wires an internal ResizeObserver and disposes the ECharts
+       instance plus that observer on unmount, so there is no manual cleanup. -->
+  <VChart :key="theme" :option="option" autoresize :style="{ width: '100%', height: '260px' }" />
 </template>

@@ -1,6 +1,6 @@
 {
   "name": "nginx-ui-plugin-goaccess-webapp",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "@nginxui/plugin-sdk": "^0.1.1",
-    "apexcharts": "8.10.0",
-    "vue3-apexcharts": "1.6.0"
+    "echarts": "^5.6.0",
+    "vue-echarts": "^6.7.3"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.0",

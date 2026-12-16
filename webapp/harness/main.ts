@@ -3,7 +3,6 @@
 // Development only, never packaged.
 import * as vue from 'vue'
 import * as antdvNext from 'antdv-next'
-import HostApexCharts from 'apexcharts'
 
 const params = new URLSearchParams(location.search)
 const theme = params.get('theme') === 'dark' ? 'dark' : 'light'
@@ -71,13 +70,6 @@ function loadChunk(name: string): Promise<Record<string, unknown>> {
     })
   },
 }
-
-// Nginx UI bundles its own ApexCharts 8 for the dashboard. Render one chart
-// with a separate copy first, so the plugin runs beside it as on the host.
-const hostChartEl = document.createElement('div')
-hostChartEl.style.cssText = 'width:300px;height:120px;position:absolute;left:-9999px'
-document.body.appendChild(hostChartEl)
-void new HostApexCharts(hostChartEl, { chart: { type: 'area', height: 120 }, series: [{ name: 'host', data: [1, 3, 2] }] }).render()
 
 const script = document.createElement('script')
 script.src = '/plugin/main.js'
