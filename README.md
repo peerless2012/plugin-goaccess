@@ -1,5 +1,10 @@
 # plugin-goaccess
 
+[![Nginx UI plugin](https://plugins.nginxui.com/badge/io.github.peerless2012.goaccess/status.svg)](https://plugins.nginxui.com/plugins/io.github.peerless2012.goaccess/)
+[![version](https://plugins.nginxui.com/badge/io.github.peerless2012.goaccess/version.svg)](https://plugins.nginxui.com/plugins/io.github.peerless2012.goaccess/)
+[![translations](https://plugins.nginxui.com/badge/io.github.peerless2012.goaccess/translations.svg)](https://plugins.nginxui.com/plugins/io.github.peerless2012.goaccess/)
+[![requires](https://plugins.nginxui.com/badge/io.github.peerless2012.goaccess/requires.svg)](https://plugins.nginxui.com/plugins/io.github.peerless2012.goaccess/)
+
 A [Nginx UI](https://github.com/0xJacky/nginx-ui) v3 plugin that shows [GoAccess](https://goaccess.io) traffic reports of your nginx sites on a page inside the Nginx UI admin.
 
 - Only logged-in Nginx UI users can see reports. The plugin listens on a unix socket behind Nginx UI and opens no port.
@@ -18,7 +23,7 @@ A [Nginx UI](https://github.com/0xJacky/nginx-ui) v3 plugin that shows [GoAccess
 
 The plugin runs goaccess with JSON output, keeps the top entries of each panel and serves that summary to the page. The page draws it with the antdv-next components of Nginx UI and the same chart library as the Nginx UI dashboard (ApexCharts 8 with vue3-apexcharts), so it follows the Nginx UI theme and language.
 
-`webapp/harness` is a local stand-in for the Nginx UI host, used to check the page without a server: copy `main.js` and `style.css` from `webapp/dist` (`npm run build` in `webapp`) or `build/package/webapp/dist` to `webapp/harness/public/plugin/`, then run `npx vite --config vite.harness.config.ts` in `webapp` and open `http://localhost:5199/?locale=zh_CN&theme=dark`. Interface texts are translated into Simplified and Traditional Chinese, Japanese, Korean, German, Spanish, French and Russian.
+`webapp/harness` is a local stand-in for the Nginx UI host, used to check the page without a server: build into its plugin directory (set `WEBAPP_OUT_DIR` to the absolute path of `webapp/harness/public/plugin`, then run `npm run build` in `webapp`; this writes `main.js`, `style.css` and `chunks/charts.js`), then run `npx vite --config vite.harness.config.ts` in `webapp` and open `http://localhost:5199/?locale=zh_CN&theme=dark`. Interface texts are translated into all 15 languages of Nginx UI.
 
 ## Supported platforms
 

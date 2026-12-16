@@ -25,6 +25,20 @@
   "permission_reasons": {
     "log.files": "List the access logs of your sites and pass the selected one to GoAccess to build a traffic report."
   },
+  "screenshots": [
+    {
+      "id": "overview",
+      "path": "docs/screenshots/overview.jpg",
+      "dark_path": "docs/screenshots/overview-dark.jpg",
+      "caption": "Traffic overview: visitors, status codes, visit time, operating systems and browsers"
+    },
+    {
+      "id": "overview-zh",
+      "path": "docs/screenshots/overview-zh.jpg",
+      "dark_path": "docs/screenshots/overview-zh-dark.jpg",
+      "caption": "The same view with the Simplified Chinese interface"
+    }
+  ],
   "settings_schema": {
     "header": "GoAccess must be installed on the server (apt install goaccess / yum install goaccess).",
     "settings": [
@@ -56,6 +70,7 @@
   "i18n": {
     "zh_CN": {
       "name": "GoAccess",
+      "screenshot_captions": { "overview": "流量概览：访客、状态码、访问时段、操作系统与浏览器", "overview-zh": "同一视图，简体中文界面" },
       "description": "在 Nginx UI 后台内查看各站点的 GoAccess 访问统计报表。",
       "permission_reasons": {
         "log.files": "列出各站点的访问日志，并将选中的日志交给 GoAccess 生成访问统计报表。"
@@ -63,6 +78,7 @@
     },
     "zh_TW": {
       "name": "GoAccess",
+      "screenshot_captions": { "overview": "流量概覽：訪客、狀態碼、訪問時段、作業系統與瀏覽器", "overview-zh": "同一檢視，簡體中文介面" },
       "description": "在 Nginx UI 後台內查看各站點的 GoAccess 訪問統計報表。",
       "permission_reasons": {
         "log.files": "列出各站點的訪問日誌，並將選取的日誌交給 GoAccess 產生訪問統計報表。"
@@ -70,6 +86,7 @@
     },
     "ja_JP": {
       "name": "GoAccess",
+      "screenshot_captions": { "overview": "トラフィック概要: 訪問者、ステータスコード、訪問時間帯、OS、ブラウザ", "overview-zh": "同じ画面を簡体字中国語の表示で" },
       "description": "Nginx UI の管理画面で、各サイトの GoAccess アクセス統計レポートを表示します。",
       "permission_reasons": {
         "log.files": "各サイトのアクセスログを一覧表示し、選択したログを GoAccess に渡してアクセス統計レポートを生成します。"
@@ -77,6 +94,7 @@
     },
     "ko_KR": {
       "name": "GoAccess",
+      "screenshot_captions": { "overview": "트래픽 개요: 방문자, 상태 코드, 방문 시간대, 운영체제, 브라우저", "overview-zh": "같은 화면, 중국어 간체 인터페이스" },
       "description": "Nginx UI 관리 화면에서 각 사이트의 GoAccess 접속 통계 보고서를 확인합니다.",
       "permission_reasons": {
         "log.files": "각 사이트의 접속 로그를 나열하고, 선택한 로그를 GoAccess에 전달해 접속 통계 보고서를 생성합니다."
@@ -84,6 +102,7 @@
     },
     "de_DE": {
       "name": "GoAccess",
+      "screenshot_captions": { "overview": "Verkehrsübersicht: Besucher, Statuscodes, Besuchszeit, Betriebssysteme und Browser", "overview-zh": "Dieselbe Ansicht mit vereinfachter chinesischer Oberfläche" },
       "description": "Zeigt GoAccess-Zugriffsberichte Ihrer nginx-Websites direkt in Nginx UI an.",
       "permission_reasons": {
         "log.files": "Listet die Zugriffsprotokolle Ihrer Websites auf und übergibt das gewählte Protokoll an GoAccess, um einen Zugriffsbericht zu erstellen."
@@ -91,6 +110,7 @@
     },
     "es": {
       "name": "GoAccess",
+      "screenshot_captions": { "overview": "Resumen del tráfico: visitantes, códigos de estado, hora de visita, sistemas operativos y navegadores", "overview-zh": "La misma vista con la interfaz en chino simplificado" },
       "description": "Consulte en Nginx UI los informes de acceso de GoAccess de sus sitios nginx.",
       "permission_reasons": {
         "log.files": "Lista los registros de acceso de sus sitios y pasa el seleccionado a GoAccess para generar un informe de acceso."
@@ -98,6 +118,7 @@
     },
     "fr_FR": {
       "name": "GoAccess",
+      "screenshot_captions": { "overview": "Aperçu du trafic : visiteurs, codes d’état, heure de visite, systèmes d’exploitation et navigateurs", "overview-zh": "La même vue avec l’interface en chinois simplifié" },
       "description": "Consultez dans Nginx UI les rapports d’accès GoAccess de vos sites nginx.",
       "permission_reasons": {
         "log.files": "Liste les journaux d’accès de vos sites et transmet celui choisi à GoAccess pour générer un rapport d’accès."
@@ -105,9 +126,58 @@
     },
     "ru_RU": {
       "name": "GoAccess",
+      "screenshot_captions": { "overview": "Обзор трафика: посетители, коды ответа, время посещений, операционные системы и браузеры", "overview-zh": "Тот же экран с интерфейсом на упрощённом китайском" },
       "description": "Просмотр отчётов GoAccess о посещаемости ваших сайтов nginx прямо в Nginx UI.",
       "permission_reasons": {
         "log.files": "Перечисляет журналы доступа ваших сайтов и передаёт выбранный журнал в GoAccess для создания отчёта."
+      }
+    },
+    "it_IT": {
+      "name": "GoAccess",
+      "screenshot_captions": { "overview": "Panoramica del traffico: visitatori, codici di stato, orario delle visite, sistemi operativi e browser", "overview-zh": "La stessa vista con interfaccia in cinese semplificato" },
+      "description": "Visualizza in Nginx UI i report di traffico GoAccess dei tuoi siti nginx.",
+      "permission_reasons": {
+        "log.files": "Elenca i log di accesso dei tuoi siti e passa quello selezionato a GoAccess per generare un report del traffico."
+      }
+    },
+    "pt_PT": {
+      "name": "GoAccess",
+      "screenshot_captions": { "overview": "Resumo do tráfego: visitantes, códigos de estado, hora das visitas, sistemas operativos e navegadores", "overview-zh": "A mesma vista com a interface em chinês simplificado" },
+      "description": "Veja no Nginx UI os relatórios de tráfego do GoAccess dos seus sites nginx.",
+      "permission_reasons": {
+        "log.files": "Lista os registos de acesso dos seus sites e passa o selecionado ao GoAccess para gerar um relatório de tráfego."
+      }
+    },
+    "uk_UA": {
+      "name": "GoAccess",
+      "screenshot_captions": { "overview": "Огляд трафіку: відвідувачі, коди стану, час відвідувань, операційні системи та браузери", "overview-zh": "Той самий екран зі спрощеною китайською мовою інтерфейсу" },
+      "description": "Переглядайте звіти GoAccess про трафік ваших сайтів nginx просто в Nginx UI.",
+      "permission_reasons": {
+        "log.files": "Показує список журналів доступу ваших сайтів і передає вибраний журнал до GoAccess для створення звіту про трафік."
+      }
+    },
+    "tr_TR": {
+      "name": "GoAccess",
+      "screenshot_captions": { "overview": "Trafik özeti: ziyaretçiler, durum kodları, ziyaret saati, işletim sistemleri ve tarayıcılar", "overview-zh": "Aynı görünüm, Basitleştirilmiş Çince arayüzle" },
+      "description": "nginx sitelerinizin GoAccess trafik raporlarını doğrudan Nginx UI içinde görüntüleyin.",
+      "permission_reasons": {
+        "log.files": "Sitelerinizin erişim günlüklerini listeler ve seçilen günlüğü trafik raporu oluşturmak için GoAccess'e iletir."
+      }
+    },
+    "vi_VN": {
+      "name": "GoAccess",
+      "screenshot_captions": { "overview": "Tổng quan lưu lượng: khách truy cập, mã trạng thái, giờ truy cập, hệ điều hành và trình duyệt", "overview-zh": "Cùng màn hình với giao diện tiếng Trung giản thể" },
+      "description": "Xem báo cáo lưu lượng GoAccess của các trang nginx ngay trong Nginx UI.",
+      "permission_reasons": {
+        "log.files": "Liệt kê nhật ký truy cập của các trang và chuyển nhật ký được chọn cho GoAccess để tạo báo cáo lưu lượng."
+      }
+    },
+    "ar": {
+      "name": "GoAccess",
+      "screenshot_captions": { "overview": "نظرة عامة على حركة المرور: الزوار ورموز الحالة ووقت الزيارة وأنظمة التشغيل والمتصفحات", "overview-zh": "العرض نفسه بواجهة اللغة الصينية المبسطة" },
+      "description": "اعرض تقارير حركة المرور من GoAccess لمواقع nginx الخاصة بك مباشرة داخل Nginx UI.",
+      "permission_reasons": {
+        "log.files": "يعرض سجلات الوصول لمواقعك ويمرر السجل المحدد إلى GoAccess لإنشاء تقرير حركة المرور."
       }
     }
   }
