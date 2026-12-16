@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { Alert, Button, Card, Col, Empty, Row, Select, Space, Spin, Table, Tabs, Tag } from 'antdv-next'
+import { Alert, Button, Card, Col, Empty, Row, Select, Space, Spin, Table, Tabs } from 'antdv-next'
 import { AreaChart, BarChart, DonutChart } from './charts/loader'
 import type { DonutItem } from './charts/DonutChart.vue'
 import SafeBox from './charts/SafeBox.vue'
-import { chartLabel, formatBytes, formatNumber, formatPercent, parseDay } from './format'
+import { chartLabel, formatBytes, formatNumber, formatPercent, formatReportDate, formatStamp, parseDay } from './format'
 import { getRegistry, t } from './state'
 import type { ApiError, GoaccessStatus, LogEntry, LogsResponse, PanelItem, StatusResponse, Summary } from './types'
 
@@ -62,7 +62,7 @@ async function loadReport(refresh: boolean) {
     if (seq !== requestSeq) return
     summary.value = res.data
     const stamp = res.headers['x-report-generated-at']
-    generatedAt.value = typeof stamp === 'string' ? new Date(stamp).toLocaleString() : ''
+    generatedAt.value = typeof stamp === 'string' ? formatStamp(stamp, getRegistry().host.locale) : ''
   } catch (err) {
     if (seq !== requestSeq) return
     summary.value = null
@@ -109,7 +109,7 @@ function items(name: string): PanelItem[] {
 const stats = computed(() => {
   const g = summary.value?.general
   if (!g) return []
-  return [
+  const rows: { label: string, value: string, wide?: boolean }[] = [
     { label: t('Total Requests'), value: formatNumber(g.total_requests) },
     { label: t('Valid Requests'), value: formatNumber(g.valid_requests) },
     { label: t('Failed Requests'), value: formatNumber(g.failed_requests) },
@@ -123,12 +123,19 @@ const stats = computed(() => {
     { label: t('Bandwidth'), value: formatBytes(g.bandwidth) },
     { label: t('Log Parsing Time'), value: `${g.generation_time}s` },
   ]
+  // Longer text values take a wider cell.
+  if (dateRange.value) rows.push({ label: t('Date Range'), value: dateRange.value, wide: true })
+  if (generatedAt.value) rows.push({ label: t('Updated At'), value: generatedAt.value, wide: true })
+  return rows
 })
 
 const dateRange = computed(() => {
   const g = summary.value?.general
   if (!g?.start_date) return ''
-  return g.start_date === g.end_date ? g.start_date : `${g.start_date} – ${g.end_date}`
+  const locale = getRegistry().host.locale
+  const start = formatReportDate(g.start_date, locale)
+  const end = formatReportDate(g.end_date, locale)
+  return start === end ? start : `${start} – ${end}`
 })
 
 // ---------- charts ----------
@@ -239,14 +246,10 @@ CentOS / RHEL / Alibaba Cloud Linux:  yum install goaccess</pre>
     <template v-else-if="goaccess">
       <Card class="io-goaccess-card">
         <template #title>
-          <Space wrap :size="8">
-            <span>{{ summary?.site || t('GoAccess Stats') }}</span>
-            <Tag v-if="dateRange">{{ dateRange }}</Tag>
-          </Space>
+          <span>{{ summary?.site || t('GoAccess Stats') }}</span>
         </template>
         <template #extra>
-          <Space wrap>
-            <span v-if="generatedAt" class="io-goaccess-muted">{{ t('Report updated at {time}', { time: generatedAt }) }}</span>
+          <Space :wrap="false">
             <Select
               v-model:value="selected"
               class="io-goaccess-select"
@@ -257,8 +260,19 @@ CentOS / RHEL / Alibaba Cloud Linux:  yum install goaccess</pre>
               :disabled="loading || options.length === 0"
               :placeholder="t('Select a site')"
             />
-            <Button type="primary" :loading="loading" :disabled="!selected" @click="loadReport(true)">
-              {{ t('Refresh') }}
+            <Button
+              type="primary"
+              :loading="loading"
+              :disabled="!selected"
+              :title="t('Refresh')"
+              :aria-label="t('Refresh')"
+              @click="loadReport(true)"
+            >
+              <template #icon>
+                <svg class="io-goaccess-icon" viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true">
+                  <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
+                </svg>
+              </template>
             </Button>
           </Space>
         </template>
@@ -275,9 +289,16 @@ CentOS / RHEL / Alibaba Cloud Linux:  yum install goaccess</pre>
 
           <Spin :spinning="loading && !summary">
             <Row v-if="summary" :gutter="[16, 16]">
-              <Col v-for="s in stats" :key="s.label" :xs="12" :sm="8" :md="6" :xl="4">
+              <Col
+                v-for="s in stats"
+                :key="s.label"
+                :xs="s.wide ? 24 : 12"
+                :sm="s.wide ? 16 : 8"
+                :md="s.wide ? 12 : 6"
+                :xl="s.wide ? 8 : 4"
+              >
                 <div class="io-goaccess-stat-label">{{ s.label }}</div>
-                <div class="io-goaccess-stat-value">{{ s.value }}</div>
+                <div class="io-goaccess-stat-value" :class="{ 'io-goaccess-stat-text': s.wide }">{{ s.value }}</div>
               </Col>
             </Row>
             <div v-else class="io-goaccess-placeholder" />
@@ -363,9 +384,18 @@ CentOS / RHEL / Alibaba Cloud Linux:  yum install goaccess</pre>
   width: 320px;
   max-width: 100%;
 }
+.io-goaccess-icon {
+  display: block;
+  font-size: 16px;
+}
 .io-goaccess-muted {
   font-size: 12px;
   color: var(--ant-color-text-secondary);
+}
+@media (max-width: 575px) {
+  .io-goaccess-select {
+    width: 120px;
+  }
 }
 .io-goaccess-stat-label {
   font-size: 13px;
@@ -377,6 +407,9 @@ CentOS / RHEL / Alibaba Cloud Linux:  yum install goaccess</pre>
   line-height: 1.3;
   color: var(--ant-color-text);
   font-variant-numeric: tabular-nums;
+}
+.io-goaccess-stat-text {
+  font-size: 18px;
 }
 .io-goaccess-code {
   margin: 8px 0 0;

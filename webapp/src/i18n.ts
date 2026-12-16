@@ -53,6 +53,8 @@ const KEYS = [
   '3xx Redirection',
   '4xx Client Errors',
   '5xx Server Errors',
+  'Date Range',
+  'Updated At',
 ] as const
 
 const values: Record<string, string[]> = {
@@ -70,6 +72,7 @@ const values: Record<string, string[]> = {
     '请求数', '访客数', '其他', '暂无数据', '数据', '方法', '协议',
     '请求的文件（URL）', '静态资源请求', '未找到的 URL（404）', '访客主机名与 IP', '来源站点', '来源 URL',
     '1xx 信息', '2xx 成功', '3xx 重定向', '4xx 客户端错误', '5xx 服务器错误',
+    '统计区间', '更新时间',
   ],
   zh_TW: [
     '訪問統計', '選擇站點', '重新整理', '資料更新於 {time}', '找不到訪問日誌。',
@@ -85,6 +88,7 @@ const values: Record<string, string[]> = {
     '請求數', '訪客數', '其他', '暫無資料', '資料', '方法', '協定',
     '請求的檔案（URL）', '靜態資源請求', '找不到的 URL（404）', '訪客主機名稱與 IP', '來源網站', '來源 URL',
     '1xx 資訊', '2xx 成功', '3xx 重新導向', '4xx 用戶端錯誤', '5xx 伺服器錯誤',
+    '統計區間', '更新時間',
   ],
   ja_JP: [
     'アクセス統計', 'サイトを選択', '更新', '更新日時: {time}', 'アクセスログが見つかりません。',
@@ -100,6 +104,7 @@ const values: Record<string, string[]> = {
     'ヒット', '訪問者', 'その他', 'データなし', 'データ', 'メソッド', 'プロトコル',
     'リクエストされたファイル (URL)', '静的リクエスト', '見つからない URL (404)', '訪問者のホスト名と IP', '参照元サイト', '参照元 URL',
     '1xx 情報', '2xx 成功', '3xx リダイレクト', '4xx クライアントエラー', '5xx サーバーエラー',
+    '集計期間', '更新日時',
   ],
   ko_KR: [
     '접속 통계', '사이트 선택', '새로 고침', '업데이트: {time}', '접속 로그가 없습니다.',
@@ -115,6 +120,7 @@ const values: Record<string, string[]> = {
     '요청', '방문자', '기타', '데이터 없음', '데이터', '메서드', '프로토콜',
     '요청된 파일 (URL)', '정적 요청', '찾을 수 없는 URL (404)', '방문자 호스트 이름 및 IP', '참조 사이트', '참조 URL',
     '1xx 정보', '2xx 성공', '3xx 리디렉션', '4xx 클라이언트 오류', '5xx 서버 오류',
+    '집계 기간', '업데이트 시각',
   ],
   de_DE: [
     'Zugriffsstatistik', 'Website auswählen', 'Aktualisieren', 'Bericht aktualisiert um {time}', 'Keine Zugriffsprotokolle gefunden.',
@@ -130,6 +136,7 @@ const values: Record<string, string[]> = {
     'Zugriffe', 'Besucher', 'Sonstige', 'Keine Daten', 'Daten', 'Methode', 'Protokoll',
     'Angefragte Dateien (URLs)', 'Statische Anfragen', 'Nicht gefundene URLs (404)', 'Hostnamen und IPs der Besucher', 'Verweisende Websites', 'Verweis-URLs',
     '1xx Information', '2xx Erfolg', '3xx Umleitung', '4xx Client-Fehler', '5xx Server-Fehler',
+    'Zeitraum', 'Aktualisiert am',
   ],
   es: [
     'Estadísticas de acceso', 'Seleccione un sitio', 'Actualizar', 'Informe actualizado a las {time}', 'No se encontraron registros de acceso.',
@@ -145,6 +152,7 @@ const values: Record<string, string[]> = {
     'Solicitudes', 'Visitantes', 'Otros', 'Sin datos', 'Datos', 'Método', 'Protocolo',
     'Archivos solicitados (URL)', 'Solicitudes estáticas', 'URL no encontradas (404)', 'Hosts e IP de visitantes', 'Sitios de referencia', 'URL de referencia',
     '1xx Informativo', '2xx Correcto', '3xx Redirección', '4xx Errores del cliente', '5xx Errores del servidor',
+    'Periodo', 'Actualizado el',
   ],
   fr_FR: [
     'Statistiques d’accès', 'Sélectionner un site', 'Actualiser', 'Rapport mis à jour à {time}', 'Aucun journal d’accès trouvé.',
@@ -160,6 +168,7 @@ const values: Record<string, string[]> = {
     'Requêtes', 'Visiteurs', 'Autres', 'Aucune donnée', 'Données', 'Méthode', 'Protocole',
     'Fichiers demandés (URL)', 'Requêtes statiques', 'URL introuvables (404)', 'Hôtes et IP des visiteurs', 'Sites référents', 'URL référentes',
     '1xx Information', '2xx Succès', '3xx Redirection', '4xx Erreurs client', '5xx Erreurs serveur',
+    'Période', 'Mis à jour le',
   ],
   ru_RU: [
     'Статистика доступа', 'Выберите сайт', 'Обновить', 'Отчёт обновлён в {time}', 'Журналы доступа не найдены.',
@@ -175,6 +184,7 @@ const values: Record<string, string[]> = {
     'Запросы', 'Посетители', 'Прочие', 'Нет данных', 'Данные', 'Метод', 'Протокол',
     'Запрошенные файлы (URL)', 'Статические запросы', 'Ненайденные URL (404)', 'Хосты и IP посетителей', 'Ссылающиеся сайты', 'Ссылающиеся URL',
     '1xx Информация', '2xx Успех', '3xx Перенаправление', '4xx Ошибки клиента', '5xx Ошибки сервера',
+    'Период', 'Обновлено',
   ],
   it_IT: [
     'Statistiche di accesso', 'Seleziona un sito', 'Aggiorna', 'Report aggiornato alle {time}', 'Nessun log di accesso trovato.',
@@ -190,6 +200,7 @@ const values: Record<string, string[]> = {
     'Hit', 'Visitatori', 'Altri', 'Nessun dato', 'Dati', 'Metodo', 'Protocollo',
     'File richiesti (URL)', 'Richieste statiche', 'URL non trovati (404)', 'Hostname e IP dei visitatori', 'Siti di provenienza', 'URL di provenienza',
     '1xx Informativo', '2xx Successo', '3xx Reindirizzamento', '4xx Errori del client', '5xx Errori del server',
+    'Periodo', 'Aggiornato il',
   ],
   pt_PT: [
     'Estatísticas de acesso', 'Selecione um site', 'Atualizar', 'Relatório atualizado às {time}', 'Não foram encontrados registos de acesso.',
@@ -205,6 +216,7 @@ const values: Record<string, string[]> = {
     'Acessos', 'Visitantes', 'Outros', 'Sem dados', 'Dados', 'Método', 'Protocolo',
     'Ficheiros pedidos (URL)', 'Pedidos estáticos', 'URL não encontrados (404)', 'Nomes de anfitrião e IP dos visitantes', 'Sites de referência', 'URL de referência',
     '1xx Informação', '2xx Sucesso', '3xx Redirecionamento', '4xx Erros do cliente', '5xx Erros do servidor',
+    'Período', 'Atualizado em',
   ],
   uk_UA: [
     'Статистика доступу', 'Виберіть сайт', 'Оновити', 'Звіт оновлено о {time}', 'Журнали доступу не знайдено.',
@@ -220,6 +232,7 @@ const values: Record<string, string[]> = {
     'Запити', 'Відвідувачі', 'Інше', 'Немає даних', 'Дані', 'Метод', 'Протокол',
     'Запитані файли (URL)', 'Статичні запити', 'Не знайдені URL (404)', 'Імена хостів та IP відвідувачів', 'Сайти-джерела переходів', 'URL-адреси джерел',
     '1xx Інформація', '2xx Успіх', '3xx Перенаправлення', '4xx Помилки клієнта', '5xx Помилки сервера',
+    'Період', 'Оновлено',
   ],
   tr_TR: [
     'Erişim İstatistikleri', 'Bir site seçin', 'Yenile', 'Rapor güncellenme zamanı: {time}', 'Erişim günlüğü bulunamadı.',
@@ -235,6 +248,7 @@ const values: Record<string, string[]> = {
     'İstek', 'Ziyaretçi', 'Diğer', 'Veri yok', 'Veri', 'Yöntem', 'Protokol',
     'İstenen Dosyalar (URL)', 'Statik İstekler', 'Bulunamayan URL’ler (404)', 'Ziyaretçi Ana Bilgisayar Adları ve IP’ler', 'Yönlendiren Siteler', 'Yönlendiren URL’ler',
     '1xx Bilgilendirme', '2xx Başarılı', '3xx Yönlendirme', '4xx İstemci Hataları', '5xx Sunucu Hataları',
+    'Dönem', 'Güncellenme Zamanı',
   ],
   vi_VN: [
     'Thống kê truy cập', 'Chọn trang', 'Làm mới', 'Báo cáo cập nhật lúc {time}', 'Không tìm thấy nhật ký truy cập.',
@@ -250,6 +264,7 @@ const values: Record<string, string[]> = {
     'Lượt truy cập', 'Khách truy cập', 'Khác', 'Không có dữ liệu', 'Dữ liệu', 'Phương thức', 'Giao thức',
     'Tệp được yêu cầu (URL)', 'Yêu cầu tĩnh', 'URL không tìm thấy (404)', 'Tên máy chủ và IP của khách', 'Trang giới thiệu', 'URL giới thiệu',
     '1xx Thông tin', '2xx Thành công', '3xx Chuyển hướng', '4xx Lỗi máy khách', '5xx Lỗi máy chủ',
+    'Khoảng thời gian', 'Cập nhật lúc',
   ],
   ar: [
     'إحصاءات الوصول', 'اختر موقعًا', 'تحديث', 'تم تحديث التقرير في {time}', 'لم يتم العثور على سجلات وصول.',
@@ -265,6 +280,7 @@ const values: Record<string, string[]> = {
     'الزيارات', 'الزوار', 'أخرى', 'لا توجد بيانات', 'البيانات', 'الطريقة', 'البروتوكول',
     'الملفات المطلوبة (URL)', 'الطلبات الثابتة', 'عناوين URL غير الموجودة (404)', 'أسماء مضيفي الزوار وعناوين IP', 'المواقع المُحيلة', 'عناوين URL المُحيلة',
     '1xx معلومات', '2xx نجاح', '3xx إعادة توجيه', '4xx أخطاء العميل', '5xx أخطاء الخادم',
+    'الفترة', 'وقت التحديث',
   ],
 }
 
