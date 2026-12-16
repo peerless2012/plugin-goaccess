@@ -286,6 +286,30 @@ func TestMissingGoaccess(t *testing.T) {
 	}
 }
 
+func TestLocateChecksConfiguredBasename(t *testing.T) {
+	g := newTestGen(t, nil)
+	dir := t.TempDir()
+
+	good := filepath.Join(dir, "goaccess")
+	if err := os.WriteFile(good, []byte("x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.GoaccessPath = good
+	if bin, err := g.locate(cfg); err != nil || bin != good {
+		t.Fatalf("a path named goaccess must be accepted: %q %v", bin, err)
+	}
+
+	bad := filepath.Join(dir, "notgoaccess")
+	if err := os.WriteFile(bad, []byte("x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg.GoaccessPath = bad
+	if _, err := g.locate(cfg); err == nil {
+		t.Fatal("a path not named goaccess must be rejected")
+	}
+}
+
 func hasFallback() bool {
 	for _, p := range fallbackBins {
 		if _, err := os.Stat(p); err == nil {

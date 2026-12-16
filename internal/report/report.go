@@ -148,6 +148,9 @@ func (g *Generator) locate(cfg config.Config) (string, error) {
 		if err != nil || st.IsDir() {
 			return "", errors.New("goaccess not found at the configured path")
 		}
+		if filepath.Base(cfg.GoaccessPath) != "goaccess" {
+			return "", errors.New("the configured goaccess path must point to a program named \"goaccess\"")
+		}
 		return cfg.GoaccessPath, nil
 	}
 	if p, err := g.LookPath("goaccess"); err == nil {

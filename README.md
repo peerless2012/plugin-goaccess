@@ -17,11 +17,14 @@ A [Nginx UI](https://github.com/0xJacky/nginx-ui) v3 plugin that shows [GoAccess
 - `goaccess` 1.4 or newer on the server:
   - Debian/Ubuntu: `apt install goaccess`
   - CentOS/RHEL/Alibaba Cloud Linux: `yum install goaccess`
+  - The official Nginx UI Docker image does not include goaccess, so Docker users must install it inside the container themselves.
 - The Nginx UI process user must be able to read the nginx log files.
 
 ## How it works
 
-The plugin runs goaccess with JSON output, keeps the top entries of each panel and serves that summary to the page. The page draws it with the antdv-next components of Nginx UI and the same chart library as the Nginx UI dashboard (ApexCharts 8 with vue3-apexcharts), so it follows the Nginx UI theme and language.
+The plugin runs goaccess with JSON output, keeps the top entries of each panel and serves that summary to the page. The page draws it with the antdv-next components of Nginx UI and with [ECharts](https://echarts.apache.org/) (Apache-2.0), the chart library the Nginx UI dashboard is moving to, so it follows the Nginx UI theme and language. ECharts is loaded on demand in a separate chunk (`chunks/charts.js`) with `echarts/core` and the canvas renderer, registering only the charts and components these panels use.
+
+The cached report files contain client IPs and request URLs. They are pruned automatically after about a day by default, or after the cache time if that is longer, so they do not stay on disk indefinitely.
 
 `webapp/harness` is a local stand-in for the Nginx UI host, used to check the page without a server: build into its plugin directory (set `WEBAPP_OUT_DIR` to the absolute path of `webapp/harness/public/plugin`, then run `npm run build` in `webapp`; this writes `main.js`, `style.css` and `chunks/charts.js`), then run `npx vite --config vite.harness.config.ts` in `webapp` and open `http://localhost:5199/?locale=zh_CN&theme=dark`. Interface texts are translated into all 15 languages of Nginx UI.
 
@@ -99,4 +102,11 @@ nginx-ui plugin key init --id io.github.peerless2012.goaccess
 
 ## License
 
-MIT
+This plugin is MIT licensed.
+
+It ships third-party components in its browser bundle:
+
+- [ECharts](https://echarts.apache.org/) — Apache License 2.0
+- [vue-echarts](https://github.com/ecomfe/vue-echarts) — MIT
+
+Their notices are in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md), which ships with the package.
