@@ -1,17 +1,22 @@
 import type { ApexOptions } from 'apexcharts'
-import { getRegistry } from '../state'
+
+// This file ships in the "charts" chunk, a separate bundle from the plugin
+// entry. It must not import module state (./state): the chunk has its own copy
+// of every module, so the registry set by the entry is not visible here. The
+// theme comes in as a prop instead.
+export type ChartTheme = 'light' | 'dark'
 
 // Same values as app/src/components/Chart/AreaChart.vue in Nginx UI.
 export const SERIES_COLORS = ['#ff6385', '#36a3eb']
 export const PALETTE = ['#36a3eb', '#ff6385', '#4bc0c0', '#ff9f40', '#9966ff', '#ffcd56', '#c9cbcf', '#2ecc71', '#e67e22', '#8e44ad']
 
-export function fontColor(): string | undefined {
-  return getRegistry().host.theme === 'dark' ? '#b4b4b4' : undefined
+export function fontColor(theme: ChartTheme): string | undefined {
+  return theme === 'dark' ? '#b4b4b4' : undefined
 }
 
 /** Options shared by every chart, following the Nginx UI dashboard charts. */
-export function baseOptions(): ApexOptions {
-  const dark = getRegistry().host.theme === 'dark'
+export function baseOptions(theme: ChartTheme): ApexOptions {
+  const dark = theme === 'dark'
   return {
     chart: {
       background: 'transparent',
@@ -24,7 +29,7 @@ export function baseOptions(): ApexOptions {
     dataLabels: { enabled: false },
     tooltip: { theme: dark ? 'dark' : 'light' },
     legend: {
-      labels: { colors: fontColor() },
+      labels: { colors: fontColor(theme) },
       onItemClick: { toggleDataSeries: false },
       onItemHover: { highlightDataSeries: false },
     },

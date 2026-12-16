@@ -2,8 +2,8 @@
 import type { ApexOptions } from 'apexcharts'
 import { computed } from 'vue'
 import VueApexCharts from 'vue3-apexcharts'
-import { getRegistry } from '../state'
 import { baseOptions, fontColor, PALETTE } from './chartTheme'
+import type { ChartTheme } from './chartTheme'
 
 export interface DonutItem {
   label: string
@@ -13,14 +13,15 @@ export interface DonutItem {
 const props = defineProps<{
   items: DonutItem[]
   totalLabel: string
+  theme: ChartTheme
   formatter?: (value: number) => string
 }>()
 
-const theme = computed(() => getRegistry().host.theme)
 const series = computed(() => props.items.map(i => i.value))
 
 const options = computed<ApexOptions>(() => {
-  const base = baseOptions()
+  const base = baseOptions(props.theme)
+  const font = fontColor(props.theme)
   const format = props.formatter ?? ((v: number) => String(v))
   return {
     ...base,
@@ -36,12 +37,12 @@ const options = computed<ApexOptions>(() => {
           size: '68%',
           labels: {
             show: true,
-            name: { color: fontColor() },
-            value: { color: fontColor(), formatter: v => format(Number(v)) },
+            name: { color: font },
+            value: { color: font, formatter: v => format(Number(v)) },
             total: {
               show: true,
               label: props.totalLabel,
-              color: fontColor(),
+              color: font,
               formatter: w => format(w.globals.seriesTotals.reduce((a: number, b: number) => a + b, 0)),
             },
           },

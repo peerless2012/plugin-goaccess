@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { Alert, Button, Card, Col, Empty, Row, Select, Space, Spin, Table, Tabs, Tag } from 'antdv-next'
-import AreaChart from './charts/AreaChart.vue'
-import BarChart from './charts/BarChart.vue'
-import DonutChart from './charts/DonutChart.vue'
+import { AreaChart, BarChart, DonutChart } from './charts/loader'
 import type { DonutItem } from './charts/DonutChart.vue'
 import SafeBox from './charts/SafeBox.vue'
 import { chartLabel, formatBytes, formatNumber, formatPercent, parseDay } from './format'
@@ -292,7 +290,7 @@ CentOS / RHEL / Alibaba Cloud Linux:  yum install goaccess</pre>
           <Col :xs="24" :lg="16">
             <Card :title="t('Unique Visitors per Day')" class="io-goaccess-card">
               <SafeBox :fallback="t('No data')">
-                <AreaChart v-if="visitorsSeries[0].data.length" :series="visitorsSeries" :y-formatter="yFormatter" />
+                <AreaChart v-if="visitorsSeries[0].data.length" :theme="theme" :series="visitorsSeries" :y-formatter="yFormatter" />
                 <Empty v-else :description="t('No data')" />
               </SafeBox>
             </Card>
@@ -300,7 +298,7 @@ CentOS / RHEL / Alibaba Cloud Linux:  yum install goaccess</pre>
           <Col :xs="24" :lg="8">
             <Card :title="t('Status Codes')" class="io-goaccess-card">
               <SafeBox :fallback="t('No data')">
-                <DonutChart v-if="statusChart.length" :items="statusChart" :total-label="t('Hits')" :formatter="formatNumber" />
+                <DonutChart v-if="statusChart.length" :theme="theme" :items="statusChart" :total-label="t('Hits')" :formatter="formatNumber" />
                 <Empty v-else :description="t('No data')" />
               </SafeBox>
             </Card>
@@ -311,7 +309,7 @@ CentOS / RHEL / Alibaba Cloud Linux:  yum install goaccess</pre>
           <Col :xs="24" :lg="12">
             <Card :title="t('Visit Time')" class="io-goaccess-card">
               <SafeBox :fallback="t('No data')">
-                <BarChart v-if="visitTimeChart.categories.length" :categories="visitTimeChart.categories" :series="visitTimeChart.series" :y-formatter="yFormatter" />
+                <BarChart v-if="visitTimeChart.categories.length" :theme="theme" :categories="visitTimeChart.categories" :series="visitTimeChart.series" :y-formatter="yFormatter" />
                 <Empty v-else :description="t('No data')" />
               </SafeBox>
             </Card>
@@ -319,7 +317,7 @@ CentOS / RHEL / Alibaba Cloud Linux:  yum install goaccess</pre>
           <Col :xs="24" :md="12" :lg="6">
             <Card :title="t('Operating Systems')" class="io-goaccess-card">
               <SafeBox :fallback="t('No data')">
-                <DonutChart v-if="osChart.length" :items="osChart" :total-label="t('Hits')" :formatter="formatNumber" />
+                <DonutChart v-if="osChart.length" :theme="theme" :items="osChart" :total-label="t('Hits')" :formatter="formatNumber" />
                 <Empty v-else :description="t('No data')" />
               </SafeBox>
             </Card>
@@ -327,7 +325,7 @@ CentOS / RHEL / Alibaba Cloud Linux:  yum install goaccess</pre>
           <Col :xs="24" :md="12" :lg="6">
             <Card :title="t('Browsers')" class="io-goaccess-card">
               <SafeBox :fallback="t('No data')">
-                <DonutChart v-if="browserChart.length" :items="browserChart" :total-label="t('Hits')" :formatter="formatNumber" />
+                <DonutChart v-if="browserChart.length" :theme="theme" :items="browserChart" :total-label="t('Hits')" :formatter="formatNumber" />
                 <Empty v-else :description="t('No data')" />
               </SafeBox>
             </Card>

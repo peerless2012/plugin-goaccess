@@ -1,10 +1,10 @@
 {
   "$schema": "https://raw.githubusercontent.com/nginxui/plugin-spec/main/schema/plugin.schema.json",
   "id": "io.github.peerless2012.goaccess",
-  "name": "GoAccess Stats",
+  "name": "GoAccess",
   "version": "0.1.0",
   "api_version": 1,
-  "min_nginx_ui_version": "3.0.0",
+  "min_nginx_ui_version": "3.1.0",
   "icon_path": "webapp/dist/icon.svg",
   "description": "View GoAccess traffic reports of your nginx sites inside Nginx UI.",
   "author": "peerless2012",
@@ -46,62 +46,65 @@
     "bundle_path": "webapp/dist/main.js",
     "style_path": "webapp/dist/style.css",
     "shared": {
-      "vue": ">=3.5.47 <4",
-      "antdv-next": ">=1.8.5 <2"
+      "vue": ">=3.5.46 <4",
+      "antdv-next": ">=1.8.3 <2"
+    },
+    "chunks": {
+      "charts": "webapp/dist/chunks/charts.js"
     }
   },
   "i18n": {
     "zh_CN": {
-      "name": "GoAccess 访问统计",
+      "name": "GoAccess",
       "description": "在 Nginx UI 后台内查看各站点的 GoAccess 访问统计报表。",
       "permission_reasons": {
         "log.files": "列出各站点的访问日志，并将选中的日志交给 GoAccess 生成访问统计报表。"
       }
     },
     "zh_TW": {
-      "name": "GoAccess 訪問統計",
+      "name": "GoAccess",
       "description": "在 Nginx UI 後台內查看各站點的 GoAccess 訪問統計報表。",
       "permission_reasons": {
         "log.files": "列出各站點的訪問日誌，並將選取的日誌交給 GoAccess 產生訪問統計報表。"
       }
     },
     "ja_JP": {
-      "name": "GoAccess アクセス統計",
+      "name": "GoAccess",
       "description": "Nginx UI の管理画面で、各サイトの GoAccess アクセス統計レポートを表示します。",
       "permission_reasons": {
         "log.files": "各サイトのアクセスログを一覧表示し、選択したログを GoAccess に渡してアクセス統計レポートを生成します。"
       }
     },
     "ko_KR": {
-      "name": "GoAccess 접속 통계",
+      "name": "GoAccess",
       "description": "Nginx UI 관리 화면에서 각 사이트의 GoAccess 접속 통계 보고서를 확인합니다.",
       "permission_reasons": {
         "log.files": "각 사이트의 접속 로그를 나열하고, 선택한 로그를 GoAccess에 전달해 접속 통계 보고서를 생성합니다."
       }
     },
     "de_DE": {
-      "name": "GoAccess Zugriffsstatistik",
+      "name": "GoAccess",
       "description": "Zeigt GoAccess-Zugriffsberichte Ihrer nginx-Websites direkt in Nginx UI an.",
       "permission_reasons": {
         "log.files": "Listet die Zugriffsprotokolle Ihrer Websites auf und übergibt das gewählte Protokoll an GoAccess, um einen Zugriffsbericht zu erstellen."
       }
     },
     "es": {
-      "name": "GoAccess Estadísticas de acceso",
+      "name": "GoAccess",
       "description": "Consulte en Nginx UI los informes de acceso de GoAccess de sus sitios nginx.",
       "permission_reasons": {
         "log.files": "Lista los registros de acceso de sus sitios y pasa el seleccionado a GoAccess para generar un informe de acceso."
       }
     },
     "fr_FR": {
-      "name": "GoAccess Statistiques d’accès",
+      "name": "GoAccess",
       "description": "Consultez dans Nginx UI les rapports d’accès GoAccess de vos sites nginx.",
       "permission_reasons": {
         "log.files": "Liste les journaux d’accès de vos sites et transmet celui choisi à GoAccess pour générer un rapport d’accès."
       }
     },
     "ru_RU": {
-      "name": "GoAccess Статистика доступа",
+      "name": "GoAccess",
       "description": "Просмотр отчётов GoAccess о посещаемости ваших сайтов nginx прямо в Nginx UI.",
       "permission_reasons": {
         "log.files": "Перечисляет журналы доступа ваших сайтов и передаёт выбранный журнал в GoAccess для создания отчёта."

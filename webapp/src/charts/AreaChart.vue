@@ -3,18 +3,18 @@
 import type { ApexOptions } from 'apexcharts'
 import { computed } from 'vue'
 import VueApexCharts from 'vue3-apexcharts'
-import { getRegistry } from '../state'
 import { baseOptions, fontColor, SERIES_COLORS } from './chartTheme'
+import type { ChartTheme } from './chartTheme'
 
 const props = defineProps<{
   series: { name: string, data: [number, number][] }[]
+  theme: ChartTheme
   yFormatter?: (value: number) => string
 }>()
 
-const theme = computed(() => getRegistry().host.theme)
-
 const options = computed<ApexOptions>(() => {
-  const base = baseOptions()
+  const base = baseOptions(props.theme)
+  const font = fontColor(props.theme)
   return {
     ...base,
     chart: { ...base.chart, type: 'area' },
@@ -24,12 +24,12 @@ const options = computed<ApexOptions>(() => {
     markers: { size: props.series[0]?.data.length === 1 ? 5 : 0 },
     xaxis: {
       type: 'datetime',
-      labels: { datetimeUTC: false, style: { colors: fontColor() } },
+      labels: { datetimeUTC: false, style: { colors: font } },
     },
     yaxis: {
       min: 0,
       tickAmount: 4,
-      labels: { style: { colors: fontColor() }, formatter: props.yFormatter },
+      labels: { style: { colors: font }, formatter: props.yFormatter },
     },
   }
 })

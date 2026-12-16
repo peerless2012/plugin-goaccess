@@ -35,8 +35,24 @@ const http = {
   },
 }
 
+// Chunk loading as the host does it: add the chunk script, which calls
+// registerChunk while it runs.
+const chunkWaiters = new Map<string, (exports: Record<string, unknown>) => void>()
+function loadChunk(name: string): Promise<Record<string, unknown>> {
+  return new Promise((resolve, reject) => {
+    chunkWaiters.set(name, resolve)
+    const el = document.createElement('script')
+    el.src = `/plugin/chunks/${name}.js`
+    el.onerror = () => reject(new Error(`failed to load chunk ${name}`))
+    document.body.appendChild(el)
+  })
+}
+
 ;(window as any).NginxUI = {
   version: 'harness',
+  registerChunk(_id: string, name: string, exports: Record<string, unknown>) {
+    chunkWaiters.get(name)?.(exports)
+  },
   shared: {
     vue,
     antdvNext,
@@ -49,6 +65,7 @@ const http = {
       registerSlot() {},
       registerSettingsPanel() {},
       http,
+      loadChunk,
       manifest: { id },
       host: vue.readonly(vue.reactive({ theme, locale, nodeId: 0, username: 'admin' })),
     })

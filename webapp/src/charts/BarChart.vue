@@ -2,19 +2,19 @@
 import type { ApexOptions } from 'apexcharts'
 import { computed } from 'vue'
 import VueApexCharts from 'vue3-apexcharts'
-import { getRegistry } from '../state'
 import { baseOptions, fontColor, SERIES_COLORS } from './chartTheme'
+import type { ChartTheme } from './chartTheme'
 
 const props = defineProps<{
   categories: string[]
   series: { name: string, data: number[] }[]
+  theme: ChartTheme
   yFormatter?: (value: number) => string
 }>()
 
-const theme = computed(() => getRegistry().host.theme)
-
 const options = computed<ApexOptions>(() => {
-  const base = baseOptions()
+  const base = baseOptions(props.theme)
+  const font = fontColor(props.theme)
   return {
     ...base,
     chart: { ...base.chart, type: 'bar' },
@@ -22,12 +22,12 @@ const options = computed<ApexOptions>(() => {
     plotOptions: { bar: { columnWidth: '60%', borderRadius: 2 } },
     xaxis: {
       categories: props.categories,
-      labels: { style: { colors: fontColor() } },
+      labels: { style: { colors: font } },
     },
     yaxis: {
       min: 0,
       tickAmount: 4,
-      labels: { style: { colors: fontColor() }, formatter: props.yFormatter },
+      labels: { style: { colors: font }, formatter: props.yFormatter },
     },
   }
 })

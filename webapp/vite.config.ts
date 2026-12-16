@@ -13,6 +13,8 @@ export default defineConfig({
       id: 'io.github.peerless2012.goaccess',
       entry: 'src/index.ts',
       outDir,
+      // Built by vite.chunk.config.ts; listed in manifest.webapp.json.
+      chunks: ['charts'],
     }),
   ],
   build: {
