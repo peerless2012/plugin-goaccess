@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/nginxui/plugin-spec/main/schema/plugin.schema.json",
   "id": "io.github.peerless2012.goaccess",
   "name": "GoAccess",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api_version": 1,
   "min_nginx_ui_version": "3.1.0",
   "icon_path": "webapp/dist/icon.svg",
