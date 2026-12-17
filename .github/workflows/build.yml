@@ -1,5 +1,11 @@
 name: Build
 
+# Every push and pull request builds one unsigned package per platform and
+# uploads them as an artifact. A v* tag must match the plugin.json version; its
+# packages are signed and published as a GitHub release by
+# nginxui/plugin-release in the "release" environment, which holds the signing
+# key. Give that environment a required reviewer so a pushed tag alone cannot
+# sign.
 on:
   push:
     branches: [master, main]
@@ -10,26 +16,86 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
 jobs:
-  build:
+  # One executable per platform, compiled in parallel.
+  binaries:
+    name: build ${{ matrix.goos }}-${{ matrix.goarch }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+          - { goos: linux, goarch: '386' }
+          - { goos: linux, goarch: arm }
+          - { goos: linux, goarch: riscv64 }
+          - { goos: linux, goarch: loong64 }
+          - { goos: linux, goarch: mips }
+          - { goos: linux, goarch: mipsle }
+          - { goos: linux, goarch: mips64 }
+          - { goos: linux, goarch: mips64le }
+          - { goos: darwin, goarch: amd64 }
+          - { goos: darwin, goarch: arm64 }
+          - { goos: windows, goarch: amd64 }
+          - { goos: windows, goarch: arm64 }
+          - { goos: windows, goarch: '386' }
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # linux/arm is built for ARMv5, which ARMv6 and ARMv7 run too.
+      - name: Build the executable
+        env:
+          CGO_ENABLED: '0'
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          GOARM: '5'
+        run: |
+          name="goaccess-plugin-${GOOS}-${GOARCH}"
+          if [[ "$GOOS" == windows ]]; then name="$name.exe"; fi
+          mkdir -p "$RUNNER_TEMP/bin"
+          go build -trimpath -ldflags="-s -w -buildid=" -o "$RUNNER_TEMP/bin/$name" ./cmd/goaccess-plugin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binary-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: ${{ runner.temp }}/bin/*
+          if-no-files-found: error
+          retention-days: 7
+
+  # Go tests, webapp, lint, conformance and the unsigned packages.
+  package:
+    needs: binaries
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Read plugin metadata
         id: meta
         run: |
-          PLUGIN_ID=$(jq -r '.id' plugin.json)
           PLUGIN_VERSION=$(jq -r '.version' plugin.json)
           if [[ "$GITHUB_REF_TYPE" == "tag" && "${GITHUB_REF_NAME#v}" != "$PLUGIN_VERSION" ]]; then
             echo "::error::Tag ${GITHUB_REF_NAME} does not match plugin.json version ${PLUGIN_VERSION}"
             exit 1
           fi
-          echo "archive=${PLUGIN_ID}-${PLUGIN_VERSION}.tar.gz" >> "$GITHUB_OUTPUT"
+          echo "version=${PLUGIN_VERSION}" >> "$GITHUB_OUTPUT"
 
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
@@ -37,8 +103,7 @@ jobs:
       - name: Use the cached Go build directory
         run: echo "GOCACHE=$(go env GOCACHE)" >> "$GITHUB_ENV"
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
@@ -52,50 +117,50 @@ jobs:
           chmod +x /tmp/nginx-ui-bin/nginx-ui
           /tmp/nginx-ui-bin/nginx-ui --version || true
 
-      - name: Build, lint and pack
-        env:
-          PLUGIN_SIGNING_KEY: ${{ secrets.PLUGIN_SIGNING_KEY }}
-          NGINX_UI_PLUGIN_SIGN_PASSWORD: ${{ secrets.PLUGIN_SIGNING_PASSWORD }}
-        run: |
-          ARGS=(--conformance --nginx-ui /tmp/nginx-ui-bin/nginx-ui)
-          if [[ -n "$PLUGIN_SIGNING_KEY" ]]; then
-            KEY_FILE="$RUNNER_TEMP/signing.key"
-            ( umask 077; printf '%s\n' "$PLUGIN_SIGNING_KEY" > "$KEY_FILE" )
-            trap 'rm -f "$KEY_FILE"' EXIT
-            ARGS+=(--key "$KEY_FILE")
-          elif [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-            echo "::error::Releases must be signed: add the repository secret PLUGIN_SIGNING_KEY (contents of signing.key)"
-            exit 1
-          else
-            echo "::warning::PLUGIN_SIGNING_KEY is not available, building an unsigned package"
-            ARGS+=(--no-sign)
-          fi
-          ./build.sh "${ARGS[@]}"
-
-      - name: Upload package
-        uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: ${{ steps.meta.outputs.archive }}
+          pattern: binary-*
+          merge-multiple: true
+          path: binaries
+
+      - name: Build, lint and pack
+        run: ./build.sh --prebuilt binaries --no-sign --conformance --nginx-ui /tmp/nginx-ui-bin/nginx-ui
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
           path: |
-            out/${{ steps.meta.outputs.archive }}
-            out/${{ steps.meta.outputs.archive }}.sha256
+            out/*.tar.gz
+            out/*.tar.gz.sha256
           if-no-files-found: error
 
+  # Signs the packages, checks them and publishes them on the release of the tag.
   release:
     if: github.ref_type == 'tag'
-    needs: build
+    needs: package
     runs-on: ubuntu-latest
+    environment: release
     permissions:
       contents: write
     steps:
-      - name: Download package
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          path: out
-          merge-multiple: true
+          # Release notes are generated from the history since the previous tag.
+          fetch-depth: 0
 
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+      - uses: actions/download-artifact@v4
         with:
-          generate_release_notes: true
-          files: out/*
+          name: packages
+          path: out
+
+      # plugin-release signs the packages in place; the .sha256 files are rewritten.
+      - name: Drop the unsigned checksums
+        run: rm -f out/*.sha256
+
+      - uses: nginxui/plugin-release@v1
+        with:
+          packages: out
+          signing-key: ${{ secrets.PLUGIN_SIGNING_KEY }}
+          signing-key-password: ${{ secrets.PLUGIN_SIGNING_PASSWORD }}
+          trusted-key: ${{ vars.PLUGIN_TRUSTED_KEY }}
+          publish: true

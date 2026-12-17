@@ -13,7 +13,20 @@
   "server": {
     "executables": {
       "linux-amd64": "dist/linux-amd64/goaccess-plugin",
-      "linux-arm64": "dist/linux-arm64/goaccess-plugin"
+      "linux-arm64": "dist/linux-arm64/goaccess-plugin",
+      "linux-386": "dist/linux-386/goaccess-plugin",
+      "linux-arm": "dist/linux-arm/goaccess-plugin",
+      "linux-riscv64": "dist/linux-riscv64/goaccess-plugin",
+      "linux-loong64": "dist/linux-loong64/goaccess-plugin",
+      "linux-mips": "dist/linux-mips/goaccess-plugin",
+      "linux-mipsle": "dist/linux-mipsle/goaccess-plugin",
+      "linux-mips64": "dist/linux-mips64/goaccess-plugin",
+      "linux-mips64le": "dist/linux-mips64le/goaccess-plugin",
+      "darwin-amd64": "dist/darwin-amd64/goaccess-plugin",
+      "darwin-arm64": "dist/darwin-arm64/goaccess-plugin",
+      "windows-amd64": "dist/windows-amd64/goaccess-plugin.exe",
+      "windows-arm64": "dist/windows-arm64/goaccess-plugin.exe",
+      "windows-386": "dist/windows-386/goaccess-plugin.exe"
     },
     "lifecycle": "resident"
   },

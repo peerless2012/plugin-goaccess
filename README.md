@@ -32,7 +32,11 @@ The stored daily statistics contain client IPs and request URLs. They are delete
 
 ## Supported platforms
 
-`linux-amd64` and `linux-arm64`. Both executables ship in one portable package.
+The platforms Nginx UI is released for, one package each (`io.github.peerless2012.goaccess-<version>-<os>-<arch>.tar.gz`):
+
+- Linux: `amd64`, `arm64`, `386`, `arm` (ARMv5 and newer), `riscv64`, `loong64`, `mips`, `mipsle`, `mips64`, `mips64le`
+- macOS: `amd64`, `arm64` (goaccess from Homebrew: `brew install goaccess`)
+- Windows: `amd64`, `arm64`, `386`. GoAccess has no native Windows build; install it yourself (for example under Cygwin) and set **GoAccess path**. Not tested on Windows.
 
 ## Permissions
 
@@ -76,13 +80,18 @@ Relative to `/api/plugins/io.github.peerless2012.goaccess/http`:
 ## Build
 
 ```bash
-./build.sh --no-pack      # Go vet/test, binaries, webapp
-./build.sh                # also lint, pack and sign with nginx-ui CLI
+./build.sh --no-pack                 # Go vet/test, webapp, every platform staged
+./build.sh                           # also lint, pack and sign every platform with nginx-ui CLI
+./build.sh --platform linux/arm64    # only one platform (repeatable)
+./build.sh --host-only               # only the platform of this machine
+./build.sh --prebuilt bin/           # package goaccess-plugin-<os>-<arch>[.exe] from bin/ instead of compiling
 ```
 
-`build/package/` holds the staged package and `build/cache/go/` the Go build cache. The package and its `.sha256` are written to `out/`. Both directories are ignored by git.
+`plugin.json` lists the executable of every platform. Each package gets a copy whose `server.executables` keeps only its own platform, as a per-platform package must; `jq` does the narrowing.
 
-Needs the Go version of `go.mod` (1.27.5 or newer) and Node with pnpm or npm. The Go tests use a fake goaccess runner, so they run on any OS.
+`build/stage/<os>-<arch>/` holds the staged packages and `build/cache/go/` the Go build cache. The packages and their `.sha256` files are written to `out/`. Both directories are ignored by git.
+
+Needs the Go version of `go.mod` (1.27.5 or newer), Node with pnpm or npm, and `jq`. The Go tests use a fake goaccess runner, so they run on any OS.
 
 ### Signing
 
@@ -98,12 +107,13 @@ nginx-ui plugin key init --id io.github.peerless2012.goaccess
 
 ### GitHub Actions
 
-`.github/workflows/build.yml` builds every push and pull request and uploads the package as an artifact. A `v*` tag must match the `plugin.json` version, is always signed and is published as a GitHub release. Repository secrets:
+`.github/workflows/build.yml` compiles every platform in parallel, then tests, lints and packs them, and uploads the unsigned packages as an artifact for every push and pull request. A `v*` tag must match the `plugin.json` version. Its packages are signed, checked and published as a GitHub release by [nginxui/plugin-release](https://github.com/nginxui/plugin-release) in the `release` environment. Give that environment a required reviewer so a pushed tag alone cannot sign.
 
-| Secret | Content |
-| --- | --- |
-| `PLUGIN_SIGNING_KEY` | The whole content of `signing.key`. Without it, branch builds are unsigned and tag builds fail. |
-| `PLUGIN_SIGNING_PASSWORD` | The password of `signing.key`, only if it has one. |
+| Name | Kind | Content |
+| --- | --- | --- |
+| `PLUGIN_SIGNING_KEY` | secret | The whole content of `signing.key`. |
+| `PLUGIN_SIGNING_PASSWORD` | secret | The password of `signing.key`, only if it has one. |
+| `PLUGIN_TRUSTED_KEY` | variable | The content of `primary.pub`. plugin-release then checks the certificate against it. |
 
 ## License
 
