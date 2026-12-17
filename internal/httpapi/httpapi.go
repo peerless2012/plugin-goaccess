@@ -5,10 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"log"
 	"net/http"
-	"os"
+	"regexp"
+	"strconv"
 	"time"
 
 	"github.com/peerless2012/plugin-goaccess/internal/config"
@@ -26,7 +26,12 @@ type LogResolver interface {
 type Reporter interface {
 	Status(ctx context.Context, cfg config.Config) report.Status
 	Generate(ctx context.Context, req report.Request) (report.Result, error)
+	Usage() []report.Usage
+	Clear(ctx context.Context, id string) (int, error)
 }
+
+// defaultDays is the range served when the request names none.
+const defaultDays = 7
 
 // Server holds the endpoint dependencies.
 type Server struct {
@@ -42,6 +47,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /status", s.status)
 	mux.HandleFunc("GET /logs", s.logs)
 	mux.HandleFunc("GET /report", s.report)
+	mux.HandleFunc("GET /data", s.data)
+	mux.HandleFunc("POST /data/clear", s.clear)
 	return mux
 }
 
@@ -72,8 +79,18 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_log", "unknown log")
 		return
 	}
+	days := defaultDays
+	if v := q.Get("days"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > report.MaxDays {
+			writeError(w, http.StatusBadRequest, "invalid_days", "days must be between 1 and "+strconv.Itoa(report.MaxDays))
+			return
+		}
+		days = n
+	}
 	res, err := s.Report.Generate(r.Context(), report.Request{
 		Entry:   entry,
+		Days:    days,
 		Refresh: q.Get("refresh") == "1",
 		Config:  s.Config(),
 	})
@@ -93,12 +110,6 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	f, err := os.Open(res.Path)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "goaccess_failed", "could not read the report")
-		return
-	}
-	defer f.Close()
 	h := w.Header()
 	h.Set("Content-Type", "application/json; charset=utf-8")
 	h.Set("X-Content-Type-Options", "nosniff")
@@ -106,7 +117,54 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Report-Generated-At", res.Generated.Format(time.RFC3339))
 	h.Set("Access-Control-Expose-Headers", "X-Report-Generated-At")
 	w.WriteHeader(http.StatusOK)
-	_, _ = io.Copy(w, f)
+	_ = json.NewEncoder(w).Encode(res.Summary)
+}
+
+var logIDRe = regexp.MustCompile(`^[0-9a-f]{12}$`)
+
+func (s *Server) data(w http.ResponseWriter, _ *http.Request) {
+	usage := s.Report.Usage()
+	var days int
+	var size int64
+	for _, u := range usage {
+		days += u.Days
+		size += u.Bytes
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"retention_days": s.Config().RetentionDays,
+		"days":           days,
+		"bytes":          size,
+		"logs":           usage,
+	})
+}
+
+// clear removes stored statistics: scope=all for every log, or scope=log
+// with the id of one log. Nginx's own log files are never touched.
+func (s *Server) clear(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	id := ""
+	switch q.Get("scope") {
+	case "all":
+	case "log":
+		id = q.Get("log")
+		if !logIDRe.MatchString(id) {
+			writeError(w, http.StatusBadRequest, "invalid_log", "unknown log")
+			return
+		}
+	default:
+		writeError(w, http.StatusBadRequest, "invalid_scope", "scope must be all or log")
+		return
+	}
+	n, err := s.Report.Clear(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, context.Canceled) {
+			return
+		}
+		log.Printf("goaccess: clear failed: %v", err)
+		writeError(w, http.StatusInternalServerError, "clear_failed", "could not clear the stored data")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"removed_days": n})
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

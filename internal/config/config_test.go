@@ -5,6 +5,20 @@ import (
 	"testing"
 )
 
+func TestParseRetentionDays(t *testing.T) {
+	for raw, want := range map[any]int{"7": 7, "0": 0, "365": 365, float64(90): 90, "": 30} {
+		c, err := Parse(map[string]any{"retention_days": raw})
+		if err != nil || c.RetentionDays != want {
+			t.Errorf("%v: got %d, %v; want %d", raw, c.RetentionDays, err, want)
+		}
+	}
+	for _, bad := range []any{"-1", "abc", "99999", 1.5} {
+		if _, err := Parse(map[string]any{"retention_days": bad}); err == nil {
+			t.Errorf("%v must be rejected", bad)
+		}
+	}
+}
+
 func TestParseDefaultsAndValues(t *testing.T) {
 	c, err := Parse(map[string]any{})
 	if err != nil || !reflect.DeepEqual(c, Default()) {

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"time"
 
 	sdk "github.com/nginxui/plugin-sdk-go"
 	"github.com/nginxui/plugin-sdk-go/protocol"
@@ -28,6 +29,36 @@ func (hostLogs) LogsList(ctx context.Context) ([]protocol.HostLogFile, error) {
 	return h.LogsList(ctx)
 }
 
+const collectInterval = 30 * time.Minute
+
+// collect brings the stored days of every log up to date, first shortly after
+// start and then every collectInterval.
+func collect(ctx context.Context, res *logs.Resolver, gen *report.Generator, cfg func() config.Config) {
+	timer := time.NewTimer(30 * time.Second)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+		}
+		c := cfg()
+		entries, err := res.List(ctx)
+		if err != nil {
+			sdk.Errorf("goaccess: background sync: cannot list logs: %v", err)
+		}
+		for _, e := range entries {
+			// Days 0 syncs the whole retention period.
+			err := gen.Sync(ctx, report.Request{Entry: e, Config: c})
+			var re *report.Error
+			if errors.As(err, &re) && re.Code != "empty_log" && re.Code != "goaccess_missing" {
+				sdk.Errorf("goaccess: background sync of %s failed: %s", e.Name, re.Code)
+			}
+		}
+		timer.Reset(collectInterval)
+	}
+}
+
 func main() {
 	debug.SetMemoryLimit(64 << 20)
 
@@ -39,7 +70,9 @@ func main() {
 	baseCtx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	gen, err := report.NewGenerator(baseCtx, filepath.Join(dataDir, "cache"))
+	// The cache directory of older versions only held reports that are rebuilt.
+	_ = os.RemoveAll(filepath.Join(dataDir, "cache"))
+	gen, err := report.NewGenerator(baseCtx, filepath.Join(dataDir, "history"))
 	if err != nil {
 		sdk.Errorf("goaccess: cannot create the cache directory: %v", err)
 		os.Exit(1)
@@ -52,11 +85,16 @@ func main() {
 		return nil
 	})
 
+	resolver := logs.NewResolver(hostLogs{})
 	api := &httpapi.Server{
-		Logs:   logs.NewResolver(hostLogs{}),
+		Logs:   resolver,
 		Report: gen,
 		Config: holder.Get,
 	}
+
+	// Stores the daily statistics even when nobody opens the page, so they
+	// outlive the rotation of the nginx logs.
+	go collect(baseCtx, resolver, gen, holder.Get)
 
 	sdk.Serve(sdk.Plugin{
 		HTTP: api.Handler(),
@@ -69,10 +107,8 @@ func main() {
 				}
 				return err
 			}
-			if cfg.Hash() != holder.Get().Hash() {
-				gen.Purge()
-			}
 			holder.Set(cfg)
+			gen.Prune(cfg.RetentionDays)
 			return nil
 		},
 		Shutdown: func(context.Context) error {

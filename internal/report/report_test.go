@@ -2,6 +2,7 @@ package report
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -51,13 +52,40 @@ func outputOf(args []string) string { return args[len(args)-1] }
 func testReq(t *testing.T) Request {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "a.access.log")
-	if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	writeLog(t, p, time.Now())
 	return Request{
 		Entry:  logs.Entry{ID: "abc", Name: "a", Path: p, Size: 1},
+		Days:   1,
 		Config: config.Default(),
 	}
+}
+
+func logLine(t time.Time) string {
+	return `192.0.2.4 - - [` + t.Format("02/Jan/2006:15:04:05 -0700") + `] "GET / HTTP/1.1" 200 5 "-" "ua"` + "\n"
+}
+
+func writeLog(t *testing.T, path string, days ...time.Time) {
+	t.Helper()
+	var b strings.Builder
+	for _, d := range days {
+		b.WriteString(logLine(d))
+	}
+	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// storedFiles lists the files below the history directory.
+func storedFiles(t *testing.T, dir string) []string {
+	t.Helper()
+	var out []string
+	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			out = append(out, p)
+		}
+		return nil
+	})
+	return out
 }
 
 func writeOut(args []string) error {
@@ -142,13 +170,116 @@ func TestGenerateWritesSummaryAndRemovesRaw(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile(res.Path)
-	if err != nil || !strings.Contains(string(b), `"site":"a"`) || strings.Contains(string(b), "log_path") {
-		t.Fatalf("unexpected summary %s %v", b, err)
+	b, _ := json.Marshal(res.Summary)
+	if res.Summary.Site != "a" || res.Summary.General.TotalRequests != 396 || strings.Contains(string(b), "log_path") {
+		t.Fatalf("unexpected summary %s", b)
 	}
-	entries, _ := os.ReadDir(g.dir)
-	if len(entries) != 1 {
-		t.Fatalf("only the summary must remain: %v", entries)
+	files := storedFiles(t, g.dir)
+	if len(files) != 1 || !strings.HasSuffix(files[0], suffixDay) {
+		t.Fatalf("only the day file must remain: %v", files)
+	}
+}
+
+func TestHistorySurvivesLogRotation(t *testing.T) {
+	var calls atomic.Int32
+	g := newTestGen(t, func(_ context.Context, _ string, args, _ []string) error {
+		calls.Add(1)
+		return writeOut(args)
+	})
+	now := time.Now()
+	yesterday := now.AddDate(0, 0, -1)
+	req := testReq(t)
+	req.Days = 7
+	writeLog(t, req.Entry.Path, yesterday, now)
+	res, err := g.Generate(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls.Load() != 2 || res.Summary.General.TotalRequests != 2*396 {
+		t.Fatalf("two days expected: %d runs, %d requests", calls.Load(), res.Summary.General.TotalRequests)
+	}
+
+	// The log is rotated: yesterday is gone from the file but stays stored.
+	writeLog(t, req.Entry.Path, now)
+	req.Refresh = true
+	res, err = g.Generate(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary.General.TotalRequests != 2*396 {
+		t.Fatalf("history lost: %d requests", res.Summary.General.TotalRequests)
+	}
+	// A one day range only shows today.
+	req.Days = 1
+	res, _ = g.Generate(context.Background(), req)
+	if res.Summary.General.TotalRequests != 396 {
+		t.Fatalf("range ignored: %d requests", res.Summary.General.TotalRequests)
+	}
+}
+
+func TestRetentionPrunesOldDays(t *testing.T) {
+	g := newTestGen(t, func(_ context.Context, _ string, args, _ []string) error { return writeOut(args) })
+	now := time.Now()
+	req := testReq(t)
+	req.Days = 30
+	writeLog(t, req.Entry.Path, now.AddDate(0, 0, -10), now)
+	if _, err := g.Generate(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(g.Usage()); n != 1 || g.Usage()[0].Days != 2 {
+		t.Fatalf("usage %+v", g.Usage())
+	}
+	g.Prune(5)
+	if u := g.Usage(); len(u) != 1 || u[0].Days != 1 {
+		t.Fatalf("old day not pruned: %+v", u)
+	}
+	g.Prune(0)
+	if u := g.Usage(); len(u) != 1 || u[0].Days != 1 {
+		t.Fatalf("0 must keep everything: %+v", u)
+	}
+}
+
+func TestClear(t *testing.T) {
+	g := newTestGen(t, func(_ context.Context, _ string, args, _ []string) error { return writeOut(args) })
+	req := testReq(t)
+	if _, err := g.Generate(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	n, err := g.Clear(context.Background(), req.Entry.ID)
+	if err != nil || n != 1 {
+		t.Fatalf("removed %d, %v", n, err)
+	}
+	if u := g.Usage(); len(u) != 0 {
+		t.Fatalf("data left: %+v", u)
+	}
+	if files := storedFiles(t, g.dir); len(files) != 0 {
+		t.Fatalf("files left: %v", files)
+	}
+}
+
+func TestMergeSummaries(t *testing.T) {
+	mk := func(day string, hits uint64) *Summary {
+		return &Summary{
+			General: General{StartDate: day, EndDate: day, ValidRequests: hits, TotalRequests: hits, UniqueVisitors: 1, Bandwidth: hits},
+			Panels: map[string]*Panel{
+				"requests": {Total: 1, Items: []Item{{Data: "/", Method: "GET", Protocol: "HTTP/1.1", Hits: hits, Visitors: 1}}},
+				"visitors": {Total: 1, Items: []Item{{Data: day, Hits: hits}}},
+			},
+		}
+	}
+	m := mergeSummaries([]*Summary{mk("02/Jan/2026", 10), mk("03/Jan/2026", 30)})
+	if m.General.TotalRequests != 40 || m.General.UniqueVisitors != 2 || m.General.StartDate != "02/Jan/2026" || m.General.EndDate != "03/Jan/2026" {
+		t.Fatalf("general %+v", m.General)
+	}
+	r := m.Panels["requests"]
+	if len(r.Items) != 1 || r.Items[0].Hits != 40 || r.Items[0].HitsPercent != 100 {
+		t.Fatalf("requests %+v", r)
+	}
+	if v := m.Panels["visitors"]; len(v.Items) != 2 || v.Items[0].Data != "02/Jan/2026" {
+		t.Fatalf("visitors %+v", v)
+	}
+	if empty := mergeSummaries(nil); len(empty.Panels) != 0 {
+		t.Fatal("no days must give an empty summary")
 	}
 }
 
@@ -214,7 +345,7 @@ func TestCacheExpires(t *testing.T) {
 	if _, err := g.Generate(context.Background(), req); err != nil {
 		t.Fatal(err)
 	}
-	g.Now = func() time.Time { return time.Now().Add(time.Hour) }
+	g.Now = func() time.Time { return time.Now().Add(11 * time.Minute) }
 	if _, err := g.Generate(context.Background(), req); err != nil {
 		t.Fatal(err)
 	}
@@ -223,12 +354,22 @@ func TestCacheExpires(t *testing.T) {
 	}
 }
 
-func TestCacheKeyChangesWithConfig(t *testing.T) {
+func TestConfigChangeRecomputesDay(t *testing.T) {
+	var calls atomic.Int32
+	g := newTestGen(t, func(_ context.Context, _ string, args, _ []string) error {
+		calls.Add(1)
+		return writeOut(args)
+	})
 	req := testReq(t)
-	other := req
-	other.Config.AnonymizeIP = true
-	if cacheKey(other) == cacheKey(req) {
-		t.Fatal("config must change the key")
+	if _, err := g.Generate(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	req.Config.AnonymizeIP = true
+	if _, err := g.Generate(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	if calls.Load() != 2 {
+		t.Fatalf("a changed option must rebuild the day: %d runs", calls.Load())
 	}
 }
 
@@ -251,8 +392,8 @@ func TestTimeoutReturns504AndKillsRun(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("run was not cancelled")
 	}
-	if entries, _ := os.ReadDir(g.dir); len(entries) != 0 {
-		t.Fatalf("temp files left behind: %v", entries)
+	if files := storedFiles(t, g.dir); len(files) != 0 {
+		t.Fatalf("temp files left behind: %v", files)
 	}
 }
 

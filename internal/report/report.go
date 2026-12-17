@@ -1,10 +1,9 @@
-// Package report runs goaccess and caches the summarized statistics.
+// Package report runs goaccess per day, stores the daily statistics and
+// merges them for the requested range.
 package report
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -40,16 +39,22 @@ type Status struct {
 	Supported bool   `json:"supported"`
 }
 
+// MaxDays is the longest range a request may ask for.
+const MaxDays = 3660
+
 // Request asks for the statistics of one log.
 type Request struct {
-	Entry   logs.Entry
+	Entry logs.Entry
+	// Days is the range ending today: 1 is today only, 7 is the last week.
+	// For Sync, 0 means the whole retention period.
+	Days    int
 	Refresh bool
 	Config  config.Config
 }
 
-// Result points at the cached summary file.
+// Result is the merged summary of the requested range.
 type Result struct {
-	Path      string
+	Summary   *Summary
 	Generated time.Time
 }
 
@@ -60,14 +65,16 @@ type Runner func(ctx context.Context, bin string, args, env []string) error
 // VersionFunc returns the first line of `goaccess --version`.
 type VersionFunc func(ctx context.Context, bin string) (string, error)
 
-// File name suffixes in the cache directory.
+// File name suffixes in the history directory.
 const (
-	suffixReport = ".report.json" // summarized statistics served to the browser
-	suffixRaw    = ".raw.json"    // goaccess output, removed after summarizing
-	suffixTmp    = ".tmp"         // summary being written
+	suffixDay  = ".day.json"    // statistics of one day, kept for the retention period
+	suffixRaw  = ".raw.json"    // goaccess output, removed after summarizing
+	suffixTmp  = ".tmp"         // day file being written
+	suffixPart = ".part.log"    // the log lines of one day, removed after the run
+	suffixOld  = ".report.json" // cache of older plugin versions
 )
 
-// Generator builds and caches reports.
+// Generator builds, stores and merges the daily reports.
 type Generator struct {
 	dir     string
 	baseCtx context.Context
@@ -79,10 +86,17 @@ type Generator struct {
 
 	sem chan struct{}
 	sf  singleflight.Group
-	mu  sync.Mutex
+
+	mu     sync.Mutex
+	synced map[string]syncMark
 }
 
-// NewGenerator creates a Generator caching in dir. baseCtx cancels running
+type syncMark struct {
+	at   time.Time
+	from time.Time
+}
+
+// NewGenerator creates a Generator storing in dir. baseCtx cancels running
 // goaccess processes on shutdown.
 func NewGenerator(baseCtx context.Context, dir string) (*Generator, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -96,12 +110,39 @@ func NewGenerator(baseCtx context.Context, dir string) (*Generator, error) {
 		LookPath: exec.LookPath,
 		Now:      time.Now,
 		sem:      make(chan struct{}, 1),
+		synced:   map[string]syncMark{},
 	}
-	// Leftovers of a killed process, and reports of older plugin versions.
-	g.removeMatching(func(name string) bool {
-		return strings.HasSuffix(name, suffixRaw) || strings.HasSuffix(name, suffixTmp) || strings.HasSuffix(name, ".html")
-	})
+	g.removeLeftovers()
 	return g, nil
+}
+
+// removeLeftovers deletes files of a killed process and of older versions.
+func (g *Generator) removeLeftovers() {
+	tmp := func(name string) bool {
+		return strings.HasSuffix(name, suffixRaw) || strings.HasSuffix(name, suffixTmp) || strings.HasSuffix(name, suffixPart)
+	}
+	entries, err := os.ReadDir(g.dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		p := filepath.Join(g.dir, e.Name())
+		if !e.IsDir() {
+			if tmp(e.Name()) || strings.HasSuffix(e.Name(), suffixOld) || strings.HasSuffix(e.Name(), ".html") {
+				_ = os.Remove(p)
+			}
+			continue
+		}
+		sub, err := os.ReadDir(p)
+		if err != nil {
+			continue
+		}
+		for _, s := range sub {
+			if !s.IsDir() && tmp(s.Name()) {
+				_ = os.Remove(filepath.Join(p, s.Name()))
+			}
+		}
+	}
 }
 
 var versionRe = regexp.MustCompile(`(\d+)\.(\d+)(?:\.(\d+))?`)
@@ -164,102 +205,345 @@ func (g *Generator) locate(cfg config.Config) (string, error) {
 	return "", errors.New("goaccess not found")
 }
 
-// Generate returns fresh or cached statistics. Concurrent calls for the same
-// log share one goaccess run, and only one goaccess runs at a time.
+// Generate brings the stored days of the log up to date and returns the
+// merged statistics of the requested range. Concurrent calls share one run,
+// and only one goaccess runs at a time.
 func (g *Generator) Generate(ctx context.Context, req Request) (Result, error) {
+	if req.Days < 1 {
+		req.Days = 1
+	}
+	if req.Days > MaxDays {
+		req.Days = MaxDays
+	}
+	if err := g.Sync(ctx, req); err != nil {
+		return Result{}, err
+	}
+	return g.load(req)
+}
+
+// Sync updates the stored days of the log without returning them.
+func (g *Generator) Sync(ctx context.Context, req Request) error {
 	bin, err := g.locate(req.Config)
 	if err != nil {
-		return Result{}, &Error{409, "goaccess_missing", "goaccess is not installed"}
+		return &Error{409, "goaccess_missing", "goaccess is not installed"}
 	}
-	key := cacheKey(req)
-	final := filepath.Join(g.dir, key+suffixReport)
-	ttl := time.Duration(req.Config.CacheMinutes) * time.Minute
-
-	if !req.Refresh && ttl > 0 {
-		if res, ok := g.fresh(final, ttl); ok {
-			return res, nil
-		}
+	from := g.rangeStart(req)
+	key := syncKey(req)
+	if !req.Refresh && g.syncFresh(key, from, req.Config) {
+		return nil
 	}
 
-	flightKey := key
+	flightKey := key + "|" + from.Format(dayLayout)
 	if req.Refresh {
 		flightKey += "|refresh"
 	}
-	ch := g.sf.DoChan(flightKey, func() (any, error) { return g.build(bin, key, final, req) })
+	ch := g.sf.DoChan(flightKey, func() (any, error) { return nil, g.build(bin, key, from, req) })
 	select {
 	case <-ctx.Done():
-		return Result{}, ctx.Err()
+		return ctx.Err()
 	case r := <-ch:
-		if r.Err != nil {
-			return Result{}, r.Err
+		return r.Err
+	}
+}
+
+func syncKey(req Request) string { return req.Entry.ID + "|" + req.Config.Hash() }
+
+// rangeStart is the first day that must be up to date, limited by retention.
+func (g *Generator) rangeStart(req Request) time.Time {
+	today := dayStart(g.Now())
+	var from time.Time
+	if req.Days > 0 {
+		from = today.AddDate(0, 0, -(req.Days - 1))
+	}
+	if r := req.Config.RetentionDays; r > 0 {
+		if limit := today.AddDate(0, 0, -(r - 1)); from.Before(limit) {
+			from = limit
 		}
-		return r.Val.(Result), nil
 	}
+	return from
 }
 
-func (g *Generator) fresh(final string, ttl time.Duration) (Result, bool) {
-	st, err := os.Stat(final)
-	if err != nil || g.Now().Sub(st.ModTime()) >= ttl {
-		return Result{}, false
+func (g *Generator) syncFresh(key string, from time.Time, cfg config.Config) bool {
+	ttl := time.Duration(cfg.CacheMinutes) * time.Minute
+	if ttl <= 0 {
+		return false
 	}
-	return Result{Path: final, Generated: st.ModTime()}, true
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	m, ok := g.synced[key]
+	return ok && g.Now().Sub(m.at) < ttl && !m.from.After(from)
 }
 
-func (g *Generator) build(bin, key, final string, req Request) (any, error) {
-	// Wait for the single goaccess slot; the timeout covers the run only.
+func (g *Generator) build(bin, key string, from time.Time, req Request) error {
+	// Wait for the single goaccess slot; the timeout covers each run only.
 	select {
 	case g.sem <- struct{}{}:
 	case <-g.baseCtx.Done():
-		return nil, &Error{503, "canceled", "the plugin is shutting down"}
+		return &Error{503, "canceled", "the plugin is shutting down"}
 	}
 	defer func() { <-g.sem }()
 
 	// A run that finished while this call waited for the slot is still valid
 	// for a plain (non-refresh) request.
-	ttl := time.Duration(req.Config.CacheMinutes) * time.Minute
-	if !req.Refresh && ttl > 0 {
-		if res, ok := g.fresh(final, ttl); ok {
-			return res, nil
+	if !req.Refresh && g.syncFresh(key, from, req.Config) {
+		return nil
+	}
+
+	logDir := g.logDir(req.Entry.ID)
+	if err := os.MkdirAll(logDir, 0o700); err != nil {
+		return &Error{500, "goaccess_failed", "could not store the report"}
+	}
+	if st, err := os.Stat(req.Entry.Path); err == nil && st.Size() == 0 && len(g.listDays(logDir)) == 0 {
+		return &Error{422, "empty_log", "the log file is empty"}
+	}
+
+	if err := g.syncDays(bin, logDir, from, req); err != nil {
+		return err
+	}
+	g.prune(logDir, req.Config.RetentionDays)
+
+	g.mu.Lock()
+	g.synced[key] = syncMark{at: g.Now(), from: from}
+	g.mu.Unlock()
+	return nil
+}
+
+// syncDays splits the log by day and runs goaccess for every day that is
+// missing, still open or computed with other options.
+func (g *Generator) syncDays(bin, logDir string, from time.Time, req Request) error {
+	hash := req.Config.Hash()
+	memo := map[string]bool{}
+	want := func(day string) bool {
+		if w, ok := memo[day]; ok {
+			return w
+		}
+		w := g.needsRun(logDir, day, from, hash, req.Refresh)
+		memo[day] = w
+		return w
+	}
+	days, err := splitByDay(g.baseCtx, req.Entry.Path, logDir, want)
+	if err != nil {
+		if g.baseCtx.Err() != nil {
+			return &Error{503, "canceled", "the plugin is shutting down"}
+		}
+		return &Error{500, "goaccess_failed", "could not read the log"}
+	}
+	defer func() {
+		for _, d := range days {
+			_ = os.Remove(filepath.Join(logDir, d+suffixPart))
+		}
+	}()
+	for _, d := range days {
+		if err := g.runDay(bin, logDir, d, hash, req); err != nil {
+			return err
 		}
 	}
+	return nil
+}
 
-	if st, err := os.Stat(req.Entry.Path); err == nil && st.Size() == 0 {
-		return nil, &Error{422, "empty_log", "the log file is empty"}
+// dayFinalMargin is added to the end of a day before its statistics count as
+// complete, which covers a log written in another time zone than the plugin.
+const dayFinalMargin = 12 * time.Hour
+
+func (g *Generator) needsRun(logDir, day string, from time.Time, hash string, refresh bool) bool {
+	t, err := time.ParseInLocation(dayLayout, day, time.Local)
+	if err != nil || t.Before(from) {
+		return false
 	}
+	if refresh {
+		return true
+	}
+	df, err := readDay(filepath.Join(logDir, day+suffixDay))
+	if err != nil || df.Hash != hash {
+		return true
+	}
+	return df.Generated.Before(t.AddDate(0, 0, 1).Add(dayFinalMargin))
+}
 
+func (g *Generator) runDay(bin, logDir, day, hash string, req Request) error {
 	timeout := time.Duration(req.Config.TimeoutSeconds) * time.Second
 	ctx, cancel := context.WithTimeout(g.baseCtx, timeout)
 	defer cancel()
 
 	// goaccess picks the output format from the extension, so raw ends in .json.
-	raw := filepath.Join(g.dir, key+suffixRaw)
+	raw := filepath.Join(logDir, day+suffixRaw)
 	_ = os.Remove(raw)
 	defer os.Remove(raw)
 
-	err := g.Run(ctx, bin, BuildArgs(req.Config, req.Entry.Path, raw), childEnv())
+	part := filepath.Join(logDir, day+suffixPart)
+	err := g.Run(ctx, bin, BuildArgs(req.Config, part, raw), childEnv())
 	if err != nil {
 		switch {
 		case errors.Is(ctx.Err(), context.DeadlineExceeded):
-			return nil, &Error{504, "timeout", fmt.Sprintf("goaccess did not finish within %d seconds", req.Config.TimeoutSeconds)}
+			return &Error{504, "timeout", fmt.Sprintf("goaccess did not finish within %d seconds", req.Config.TimeoutSeconds)}
 		case g.baseCtx.Err() != nil:
-			return nil, &Error{503, "canceled", "the plugin is shutting down"}
+			return &Error{503, "canceled", "the plugin is shutting down"}
 		}
 		// goaccess output can quote log lines, so it is never returned.
-		return nil, &Error{500, "goaccess_failed", "goaccess failed; check that the log format setting matches the nginx log format"}
+		return &Error{500, "goaccess_failed", "goaccess failed; check that the log format setting matches the nginx log format"}
 	}
 
 	sum, err := SummarizeFile(raw)
 	if err != nil {
-		return nil, &Error{500, "goaccess_failed", "goaccess produced no usable report"}
+		return &Error{500, "goaccess_failed", "goaccess produced no usable report"}
 	}
-	sum.Site = req.Entry.Name
-	if err := writeJSONAtomic(final, sum); err != nil {
-		return nil, &Error{500, "goaccess_failed", "could not store the report"}
-	}
-	g.prune(final, ttl)
+	final := filepath.Join(logDir, day+suffixDay)
 	now := g.Now()
-	_ = os.Chtimes(final, now, now)
-	return Result{Path: final, Generated: now}, nil
+	df := &dayFile{Hash: hash, Generated: now, Summary: sum}
+	// A log rotated during the day holds only part of it: keep the fuller
+	// statistics that were stored before.
+	if old, err := readDay(final); err == nil && old.Hash == hash && old.Summary != nil &&
+		old.Summary.General.TotalRequests > sum.General.TotalRequests {
+		df = &dayFile{Hash: hash, Generated: now, Summary: old.Summary}
+	}
+	if err := writeJSONAtomic(final, df); err != nil {
+		return &Error{500, "goaccess_failed", "could not store the report"}
+	}
+	return nil
+}
+
+// load reads and merges the stored days of the range.
+func (g *Generator) load(req Request) (Result, error) {
+	logDir := g.logDir(req.Entry.ID)
+	today := dayStart(g.Now())
+	from := today.AddDate(0, 0, -(req.Days - 1))
+
+	var parts []*Summary
+	var latest time.Time
+	for _, day := range g.listDays(logDir) {
+		t, err := time.ParseInLocation(dayLayout, day, time.Local)
+		if err != nil || t.Before(from) {
+			continue
+		}
+		df, err := readDay(filepath.Join(logDir, day+suffixDay))
+		if err != nil || df.Summary == nil {
+			continue
+		}
+		parts = append(parts, df.Summary)
+		if df.Generated.After(latest) {
+			latest = df.Generated
+		}
+	}
+	if latest.IsZero() {
+		latest = g.Now()
+	}
+	sum := mergeSummaries(parts)
+	sum.Site = req.Entry.Name
+	return Result{Summary: sum, Generated: latest}, nil
+}
+
+func (g *Generator) logDir(id string) string {
+	// Ids are hex digests of the path; the base name guards against others.
+	return filepath.Join(g.dir, filepath.Base(id))
+}
+
+// prune drops stored days older than the retention period (0 keeps all).
+func (g *Generator) prune(logDir string, retentionDays int) {
+	if retentionDays <= 0 {
+		return
+	}
+	limit := dayStart(g.Now()).AddDate(0, 0, -(retentionDays - 1))
+	for _, day := range g.listDays(logDir) {
+		if t, err := time.ParseInLocation(dayLayout, day, time.Local); err == nil && t.Before(limit) {
+			_ = os.Remove(filepath.Join(logDir, day+suffixDay))
+		}
+	}
+}
+
+// Prune applies the retention period to every stored log.
+func (g *Generator) Prune(retentionDays int) {
+	entries, err := os.ReadDir(g.dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			g.prune(filepath.Join(g.dir, e.Name()), retentionDays)
+		}
+	}
+}
+
+// Usage describes the stored days of one log.
+type Usage struct {
+	ID    string `json:"id"`
+	Days  int    `json:"days"`
+	Bytes int64  `json:"bytes"`
+	First string `json:"first,omitempty"`
+	Last  string `json:"last,omitempty"`
+}
+
+// Usage lists what is stored for each log.
+func (g *Generator) Usage() []Usage {
+	out := []Usage{}
+	entries, err := os.ReadDir(g.dir)
+	if err != nil {
+		return out
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		dir := filepath.Join(g.dir, e.Name())
+		days := g.listDays(dir)
+		if len(days) == 0 {
+			continue
+		}
+		u := Usage{ID: e.Name(), Days: len(days), First: days[0], Last: days[len(days)-1]}
+		for _, d := range days {
+			if st, err := os.Stat(filepath.Join(dir, d+suffixDay)); err == nil {
+				u.Bytes += st.Size()
+			}
+		}
+		out = append(out, u)
+	}
+	return out
+}
+
+// Clear removes the stored statistics of one log, or of every log when id is
+// empty. It returns the number of days removed. The nginx logs are untouched.
+func (g *Generator) Clear(ctx context.Context, id string) (int, error) {
+	select {
+	case g.sem <- struct{}{}:
+	case <-ctx.Done():
+		return 0, ctx.Err()
+	}
+	defer func() { <-g.sem }()
+
+	var dirs []string
+	if id != "" {
+		dirs = []string{g.logDir(id)}
+	} else {
+		entries, err := os.ReadDir(g.dir)
+		if err != nil {
+			return 0, err
+		}
+		for _, e := range entries {
+			if e.IsDir() {
+				dirs = append(dirs, filepath.Join(g.dir, e.Name()))
+			}
+		}
+	}
+	n := 0
+	for _, dir := range dirs {
+		for _, day := range g.listDays(dir) {
+			if err := os.Remove(filepath.Join(dir, day+suffixDay)); err == nil {
+				n++
+			}
+		}
+		_ = os.Remove(dir) // only succeeds when empty
+	}
+	g.mu.Lock()
+	if id == "" {
+		g.synced = map[string]syncMark{}
+	} else {
+		for k := range g.synced {
+			if strings.HasPrefix(k, id+"|") {
+				delete(g.synced, k)
+			}
+		}
+	}
+	g.mu.Unlock()
+	return n, nil
 }
 
 func writeJSONAtomic(path string, v any) error {
@@ -282,51 +566,6 @@ func writeJSONAtomic(path string, v any) error {
 		return err
 	}
 	return nil
-}
-
-// Purge removes every cached report.
-func (g *Generator) Purge() {
-	g.removeMatching(func(name string) bool { return strings.HasSuffix(name, suffixReport) })
-}
-
-// prune drops reports older than a day, or older than the cache time if longer.
-func (g *Generator) prune(keep string, ttl time.Duration) {
-	limit := 24 * time.Hour
-	if ttl > limit {
-		limit = ttl
-	}
-	entries, err := os.ReadDir(g.dir)
-	if err != nil {
-		return
-	}
-	for _, e := range entries {
-		p := filepath.Join(g.dir, e.Name())
-		if p == keep || !strings.HasSuffix(e.Name(), suffixReport) {
-			continue
-		}
-		if info, err := e.Info(); err == nil && g.Now().Sub(info.ModTime()) > limit {
-			_ = os.Remove(p)
-		}
-	}
-}
-
-func (g *Generator) removeMatching(match func(name string) bool) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	entries, err := os.ReadDir(g.dir)
-	if err != nil {
-		return
-	}
-	for _, e := range entries {
-		if !e.IsDir() && match(e.Name()) {
-			_ = os.Remove(filepath.Join(g.dir, e.Name()))
-		}
-	}
-}
-
-func cacheKey(req Request) string {
-	sum := sha256.Sum256([]byte(req.Entry.ID + "|" + req.Config.Hash()))
-	return hex.EncodeToString(sum[:])[:20]
 }
 
 // BuildArgs returns the goaccess arguments. They are passed to the process

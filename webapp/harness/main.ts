@@ -20,17 +20,75 @@ window.addEventListener('unhandledrejection', e => report('promise', e.reason))
 
 let routeComponent: unknown = null
 
+// In-memory stand-in for the stored daily statistics: 90 synthetic days.
+// Clearing only empties this array, so no real data is ever touched.
+const pad = (n: number) => String(n).padStart(2, '0')
+const dayKey = (d: Date) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const reportDate = (d: Date) => `${pad(d.getDate())}/${MON[d.getMonth()]}/${d.getFullYear()}`
+function synthDays() {
+  const out: { day: Date, hits: number, visitors: number }[] = []
+  for (let i = 89; i >= 0; i--) {
+    const day = new Date()
+    day.setDate(day.getDate() - i)
+    out.push({ day, hits: 800 + ((i * 137) % 400), visitors: 200 + ((i * 53) % 120) })
+  }
+  return out
+}
+let stored = synthDays()
+
+function buildReport(base: any, days: number) {
+  const rows = stored.slice(-days)
+  const hits = rows.reduce((n, r) => n + r.hits, 0)
+  const visitors = rows.reduce((n, r) => n + r.visitors, 0)
+  const scale = base.general.valid_requests ? hits / base.general.valid_requests : 0
+  const out = JSON.parse(JSON.stringify(base))
+  out.general = {
+    ...out.general,
+    start_date: rows.length ? reportDate(rows[0].day) : '',
+    end_date: rows.length ? reportDate(rows[rows.length - 1].day) : '',
+    total_requests: hits, valid_requests: hits, unique_visitors: visitors,
+  }
+  out.panels.visitors = {
+    total: rows.length,
+    items: rows.map(r => ({ data: dayKey(r.day), hits: r.hits, hits_percent: 0, visitors: r.visitors, visitors_percent: 0, bytes: 0 })),
+  }
+  for (const name of ['requests', 'hosts', 'browsers', 'os', 'status_codes']) {
+    for (const it of out.panels[name]?.items ?? []) {
+      it.hits = Math.round(it.hits * scale)
+      it.visitors = Math.round(it.visitors * scale)
+    }
+  }
+  return out
+}
+
 const http = {
-  async get(url: string) {
+  async get(url: string, opts?: { params?: Record<string, unknown> }) {
     if (url === '/status')
       return { data: { goaccess: { found: true, version: '1.9.4', supported: true } }, headers: {} }
     if (url === '/logs')
       return { data: { logs: [{ id: 'abc', name: 'default', path: '/var/log/nginx/access.log', size: 1, mtime: '', source: 'default' }] }, headers: {} }
     if (url === '/report') {
       const res = await fetch('/report.json')
-      return { data: await res.json(), headers: { 'x-report-generated-at': new Date().toISOString() } }
+      const days = Number(opts?.params?.days ?? 7)
+      return { data: buildReport(await res.json(), days), headers: { 'x-report-generated-at': new Date().toISOString() } }
+    }
+    if (url === '/data') {
+      const logs = stored.length
+        ? [{ id: 'abc', days: stored.length, bytes: stored.length * 40000, first: dayKey(stored[0].day), last: dayKey(stored[stored.length - 1].day) }]
+        : []
+      return { data: { retention_days: 90, days: stored.length, bytes: stored.length * 40000, logs }, headers: {} }
     }
     throw new Error(`unexpected GET ${url}`)
+  },
+  async post(url: string, _body: unknown, opts?: { params?: Record<string, unknown> }) {
+    if (url === '/data/clear') {
+      console.info('[harness] clear', opts?.params)
+      const n = stored.length
+      stored = []
+      return { data: { removed_days: n }, headers: {} }
+    }
+    throw new Error(`unexpected POST ${url}`)
   },
 }
 

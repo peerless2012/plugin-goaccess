@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { Alert, Button, Card, Col, Empty, Row, Select, Space, Spin, Table, Tabs } from 'antdv-next'
+import { Alert, Button, Card, Col, Dropdown, Empty, Modal, Row, Segmented, Select, Space, Spin, Table, Tabs } from 'antdv-next'
 import { AreaChart, BarChart, DonutChart } from './charts/loader'
 import type { DonutItem } from './charts/DonutChart.vue'
 import SafeBox from './charts/SafeBox.vue'
-import { chartLabel, formatBytes, formatNumber, formatPercent, formatReportDate, formatStamp, parseDay } from './format'
+import { chartLabel, formatBytes, formatNumber, formatPercent, formatStamp, parseDay } from './format'
 import { getRegistry, t } from './state'
-import type { ApiError, GoaccessStatus, LogEntry, LogsResponse, PanelItem, StatusResponse, Summary } from './types'
+import type { ApiError, DataResponse, GoaccessStatus, LogEntry, LogsResponse, PanelItem, StatusResponse, StoredLog, Summary } from './types'
 
 const STORAGE_KEY = 'io.github.peerless2012.goaccess:last-log'
+const DAYS_KEY = 'io.github.peerless2012.goaccess:days'
+const DAY_CHOICES = [1, 7, 30, 90]
 
 const logs = ref<LogEntry[]>([])
 const selected = ref<string | undefined>(undefined)
@@ -18,7 +20,23 @@ const generatedAt = ref('')
 const loading = ref(false)
 const error = ref('')
 const activeTab = ref('requests')
+const storedDays = Number(localStorage.getItem(DAYS_KEY))
+const days = ref(DAY_CHOICES.includes(storedDays) ? storedDays : 7)
 let requestSeq = 0
+
+const rangeOptions = computed(() => [
+  { label: t('Today'), value: 1 },
+  { label: t('7 days'), value: 7 },
+  { label: t('30 days'), value: 30 },
+  { label: t('90 days'), value: 90 },
+])
+
+// Rarely used actions live in the overflow menu next to the refresh button.
+const moreItems = computed(() => [{ key: 'data', label: t('Cache Management') }])
+
+function onMore(info: { key: string | number }) {
+  if (info.key === 'data') openData()
+}
 
 const theme = computed(() => getRegistry().host.theme)
 const ready = computed(() => goaccess.value?.found === true)
@@ -56,7 +74,7 @@ async function loadReport(refresh: boolean) {
   error.value = ''
   try {
     const res = await getRegistry().http.get<Summary>('/report', {
-      params: { log: selected.value, refresh: refresh ? 1 : 0 },
+      params: { log: selected.value, days: days.value, refresh: refresh ? 1 : 0 },
       timeout: 0,
     })
     if (seq !== requestSeq) return
@@ -98,6 +116,93 @@ watch(selected, (id) => {
   void loadReport(false)
 })
 
+watch(days, (n) => {
+  localStorage.setItem(DAYS_KEY, String(n))
+  void loadReport(false)
+})
+
+// ---------- stored data ----------
+
+const dataOpen = ref(false)
+const dataLoading = ref(false)
+const dataNotice = ref<{ type: 'success' | 'error', text: string } | null>(null)
+const stored = ref<StoredLog[]>([])
+// What the confirmation dialog will clear: a log id, or 'all'.
+const confirmTarget = ref<string | null>(null)
+const clearing = ref(false)
+
+function logName(id: string): string {
+  return logs.value.find(l => l.id === id)?.name ?? id
+}
+
+function formatStoredDay(s?: string): string {
+  const ts = s ? parseDay(s) : null
+  return ts === null ? '' : new Date(ts).toLocaleDateString(getRegistry().host.locale.replace('_', '-'))
+}
+
+async function loadStored() {
+  dataLoading.value = true
+  try {
+    const res = await getRegistry().http.get<DataResponse>('/data')
+    stored.value = res.data.logs ?? []
+  } catch {
+    stored.value = []
+    dataNotice.value = { type: 'error', text: t('Could not load the stored data.') }
+  } finally {
+    dataLoading.value = false
+  }
+}
+
+function openData() {
+  dataNotice.value = null
+  dataOpen.value = true
+  void loadStored()
+}
+
+const storedRows = computed(() =>
+  stored.value.map(s => ({
+    key: s.id,
+    id: s.id,
+    name: logName(s.id),
+    days: s.days,
+    period: `${formatStoredDay(s.first)} – ${formatStoredDay(s.last)}`,
+    size: formatBytes(s.bytes),
+  })),
+)
+
+const storedColumns = computed<Record<string, unknown>[]>(() => [
+  { title: t('Site'), dataIndex: 'name', key: 'name', ellipsis: true },
+  { title: t('Days'), dataIndex: 'days', key: 'days', width: 70, align: 'right' },
+  { title: t('Period'), dataIndex: 'period', key: 'period' },
+  { title: t('Size'), dataIndex: 'size', key: 'size', width: 100, align: 'right' },
+  { title: '', key: 'action', width: 90 },
+])
+
+const confirmText = computed(() =>
+  confirmTarget.value === 'all'
+    ? t('The stored statistics of all sites will be deleted. This cannot be undone.')
+    : t('The stored statistics of {name} will be deleted. This cannot be undone.', { name: logName(confirmTarget.value ?? '') }),
+)
+
+async function doClear() {
+  const target = confirmTarget.value
+  if (!target) return
+  clearing.value = true
+  try {
+    const params = target === 'all' ? { scope: 'all' } : { scope: 'log', log: target }
+    const res = await getRegistry().http.post<{ removed_days: number }>('/data/clear', null, { params })
+    dataNotice.value = { type: 'success', text: t('Cleared {days} days of statistics.', { days: String(res.data.removed_days) }) }
+    confirmTarget.value = null
+    await loadStored()
+    void loadReport(false)
+  } catch {
+    confirmTarget.value = null
+    dataNotice.value = { type: 'error', text: t('Could not clear the stored data.') }
+  } finally {
+    clearing.value = false
+  }
+}
+
 onMounted(() => void init())
 
 // ---------- overview ----------
@@ -109,7 +214,7 @@ function items(name: string): PanelItem[] {
 const stats = computed(() => {
   const g = summary.value?.general
   if (!g) return []
-  const rows: { label: string, value: string, wide?: boolean }[] = [
+  return [
     { label: t('Total Requests'), value: formatNumber(g.total_requests) },
     { label: t('Valid Requests'), value: formatNumber(g.valid_requests) },
     { label: t('Failed Requests'), value: formatNumber(g.failed_requests) },
@@ -123,19 +228,6 @@ const stats = computed(() => {
     { label: t('Bandwidth'), value: formatBytes(g.bandwidth) },
     { label: t('Log Parsing Time'), value: `${g.generation_time}s` },
   ]
-  // Longer text values take a wider cell.
-  if (dateRange.value) rows.push({ label: t('Date Range'), value: dateRange.value, wide: true })
-  if (generatedAt.value) rows.push({ label: t('Updated At'), value: generatedAt.value, wide: true })
-  return rows
-})
-
-const dateRange = computed(() => {
-  const g = summary.value?.general
-  if (!g?.start_date) return ''
-  const locale = getRegistry().host.locale
-  const start = formatReportDate(g.start_date, locale)
-  const end = formatReportDate(g.end_date, locale)
-  return start === end ? start : `${start} – ${end}`
 })
 
 // ---------- charts ----------
@@ -246,10 +338,13 @@ CentOS / RHEL / Alibaba Cloud Linux:  yum install goaccess</pre>
     <template v-else-if="goaccess">
       <Card class="io-goaccess-card">
         <template #title>
-          <span>{{ summary?.site || t('GoAccess Stats') }}</span>
+          <div class="io-goaccess-title">
+            <span class="io-goaccess-site">{{ summary?.site || t('GoAccess Stats') }}</span>
+            <span v-if="generatedAt" class="io-goaccess-muted">{{ t('Report updated at {time}', { time: generatedAt }) }}</span>
+          </div>
         </template>
-        <template #extra>
-          <Space :wrap="false">
+        <Space direction="vertical" size="middle" class="io-goaccess-full">
+          <div class="io-goaccess-toolbar">
             <Select
               v-model:value="selected"
               class="io-goaccess-select"
@@ -260,24 +355,39 @@ CentOS / RHEL / Alibaba Cloud Linux:  yum install goaccess</pre>
               :disabled="loading || options.length === 0"
               :placeholder="t('Select a site')"
             />
-            <Button
-              type="primary"
-              :loading="loading"
-              :disabled="!selected"
-              :title="t('Refresh')"
-              :aria-label="t('Refresh')"
-              @click="loadReport(true)"
-            >
-              <template #icon>
-                <svg class="io-goaccess-icon" viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true">
-                  <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
-                </svg>
-              </template>
-            </Button>
-          </Space>
-        </template>
-
-        <Space direction="vertical" size="middle" class="io-goaccess-full">
+            <Segmented
+              v-model:value="days"
+              class="io-goaccess-range"
+              :options="rangeOptions"
+              :disabled="loading"
+              :aria-label="t('Time range')"
+            />
+            <div class="io-goaccess-actions">
+              <Button
+                type="primary"
+                :loading="loading"
+                :disabled="!selected"
+                :title="t('Refresh')"
+                :aria-label="t('Refresh')"
+                @click="loadReport(true)"
+              >
+                <template #icon>
+                  <svg class="io-goaccess-icon" viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true">
+                    <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
+                  </svg>
+                </template>
+              </Button>
+              <Dropdown :trigger="['click']" placement="bottomRight" :menu="{ items: moreItems, onClick: onMore }">
+                <Button :title="t('More')" :aria-label="t('More')">
+                  <template #icon>
+                    <svg class="io-goaccess-icon" viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true">
+                      <path d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
+                    </svg>
+                  </template>
+                </Button>
+              </Dropdown>
+            </div>
+          </div>
           <Alert
             v-if="goaccess.version && !goaccess.supported"
             type="warning"
@@ -292,13 +402,13 @@ CentOS / RHEL / Alibaba Cloud Linux:  yum install goaccess</pre>
               <Col
                 v-for="s in stats"
                 :key="s.label"
-                :xs="s.wide ? 24 : 12"
-                :sm="s.wide ? 16 : 8"
-                :md="s.wide ? 12 : 6"
-                :xl="s.wide ? 8 : 4"
+                :xs="12"
+                :sm="8"
+                :md="6"
+                :xl="4"
               >
                 <div class="io-goaccess-stat-label">{{ s.label }}</div>
-                <div class="io-goaccess-stat-value" :class="{ 'io-goaccess-stat-text': s.wide }">{{ s.value }}</div>
+                <div class="io-goaccess-stat-value">{{ s.value }}</div>
               </Col>
             </Row>
             <div v-else class="io-goaccess-placeholder" />
@@ -365,6 +475,51 @@ CentOS / RHEL / Alibaba Cloud Linux:  yum install goaccess</pre>
           />
         </Card>
       </template>
+
+      <Modal
+        v-model:open="dataOpen"
+        :title="t('Cache Management')"
+        width="min(640px, calc(100vw - 32px))"
+        :footer="null"
+      >
+        <Space direction="vertical" size="middle" class="io-goaccess-full">
+          <div class="io-goaccess-muted">
+            {{ t('Daily statistics are kept for the period chosen in the plugin settings. Clearing deletes only the statistics stored by this plugin, never the nginx log files.') }}
+          </div>
+          <Alert v-if="dataNotice" :type="dataNotice.type" show-icon :message="dataNotice.text" />
+          <Table
+            size="small"
+            :loading="dataLoading"
+            :columns="storedColumns"
+            :data-source="storedRows"
+            :pagination="false"
+            :locale="{ emptyText: t('No stored data.') }"
+          >
+            <template #bodyCell="{ column, record }">
+              <Button v-if="column.key === 'action'" size="small" danger @click="confirmTarget = record.id">
+                {{ t('Clear') }}
+              </Button>
+            </template>
+          </Table>
+          <Space>
+            <Button danger :disabled="storedRows.length === 0" @click="confirmTarget = 'all'">{{ t('Clear All') }}</Button>
+            <Button @click="dataOpen = false">{{ t('Close') }}</Button>
+          </Space>
+        </Space>
+      </Modal>
+
+      <Modal
+        :open="confirmTarget !== null"
+        :title="t('Clear stored statistics?')"
+        :ok-text="t('Clear')"
+        :cancel-text="t('Cancel')"
+        :ok-button-props="{ danger: true }"
+        :confirm-loading="clearing"
+        @ok="doClear"
+        @cancel="confirmTarget = null"
+      >
+        <p>{{ confirmText }}</p>
+      </Modal>
     </template>
   </div>
 </template>
@@ -380,9 +535,38 @@ CentOS / RHEL / Alibaba Cloud Linux:  yum install goaccess</pre>
 .io-goaccess-card {
   height: 100%;
 }
+.io-goaccess-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  white-space: normal;
+}
+.io-goaccess-site {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.io-goaccess-title .io-goaccess-muted {
+  font-weight: normal;
+}
+.io-goaccess-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .io-goaccess-select {
-  width: 320px;
-  max-width: 100%;
+  flex: 0 1 200px;
+  min-width: 0;
+}
+.io-goaccess-range {
+  flex: 0 0 auto;
+}
+.io-goaccess-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
 }
 .io-goaccess-icon {
   display: block;
@@ -394,7 +578,10 @@ CentOS / RHEL / Alibaba Cloud Linux:  yum install goaccess</pre>
 }
 @media (max-width: 575px) {
   .io-goaccess-select {
-    width: 120px;
+    flex-basis: 100%;
+  }
+  .io-goaccess-range {
+    flex: 1 1 0;
   }
 }
 .io-goaccess-stat-label {

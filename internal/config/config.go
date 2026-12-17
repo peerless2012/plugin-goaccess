@@ -16,6 +16,7 @@ import (
 const (
 	maxExcludeEntries = 100
 	maxCacheMinutes   = 1440
+	maxRetentionDays  = 3660
 	minTimeoutSeconds = 5
 	maxTimeoutSeconds = 600
 )
@@ -26,6 +27,9 @@ type Config struct {
 	CacheMinutes   int
 	TimeoutSeconds int
 	LogFormat      string
+	// RetentionDays is how long daily statistics are kept; 0 keeps them
+	// without limit.
+	RetentionDays int
 	// ExcludeIPs holds values ready for goaccess --exclude-ip (address or
 	// "first-last" range).
 	ExcludeIPs     []string
@@ -50,6 +54,7 @@ func Default() Config {
 		CacheMinutes:   10,
 		TimeoutSeconds: 60,
 		LogFormat:      "COMBINED",
+		RetentionDays:  30,
 		NoQueryString:  true,
 	}
 }
@@ -78,6 +83,16 @@ func Parse(raw map[string]any) (Config, error) {
 			return c, &FieldError{"timeout_seconds", fmt.Sprintf("must be a number between %d and %d", minTimeoutSeconds, maxTimeoutSeconds)}
 		}
 		c.TimeoutSeconds = n
+	}
+	if v, ok := raw["retention_days"]; ok {
+		n, err := asInt(v)
+		if s := strings.TrimSpace(asString(v)); s == "" {
+			n, err = Default().RetentionDays, nil
+		}
+		if err != nil || n < 0 || n > maxRetentionDays {
+			return c, &FieldError{"retention_days", fmt.Sprintf("must be a number between 0 and %d (0 keeps everything)", maxRetentionDays)}
+		}
+		c.RetentionDays = n
 	}
 	if v, ok := raw["log_format"]; ok {
 		s := strings.ToUpper(strings.TrimSpace(asString(v)))

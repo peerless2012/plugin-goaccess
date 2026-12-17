@@ -62,6 +62,21 @@ export interface Panel {
   items: PanelItem[] | null
 }
 
+export interface StoredLog {
+  id: string
+  days: number
+  bytes: number
+  first?: string
+  last?: string
+}
+
+export interface DataResponse {
+  retention_days: number
+  days: number
+  bytes: number
+  logs: StoredLog[]
+}
+
 export interface Summary {
   site: string
   general: General
