@@ -15,6 +15,8 @@ export default defineConfig({
       outDir,
       // Built by vite.chunk.config.ts; listed in manifest.webapp.json.
       chunks: ['charts'],
+      // Declares the echarts and vue-echarts ranges the charts chunk needs.
+      sharedEcharts: true,
     }),
   ],
   build: {

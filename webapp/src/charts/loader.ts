@@ -12,9 +12,14 @@ function loadCharts(): Promise<ChartsModule> {
   if (!pending) {
     const load = getRegistry().loadChunk
     if (!load) {
-      return Promise.reject(new Error('This Nginx UI version does not support plugin chunks (3.1.0 or newer is required).'))
+      return Promise.reject(new Error('This Nginx UI version does not support plugin chunks (3.2.0 or newer is required).'))
     }
-    pending = load<ChartsModule>(CHART_CHUNK).catch((err) => {
+    const loadEcharts = window.NginxUI?.shared?.loadEcharts
+    if (!loadEcharts) {
+      return Promise.reject(new Error('This Nginx UI version does not share ECharts (3.2.0 or newer is required).'))
+    }
+    // The chunk reads window.NginxUI.shared.echarts, which exists only after this resolves.
+    pending = loadEcharts().then(() => load<ChartsModule>(CHART_CHUNK)).catch((err) => {
       pending = null // let the next render try again
       throw err
     })

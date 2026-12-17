@@ -3,6 +3,11 @@
 // Development only, never packaged.
 import * as vue from 'vue'
 import * as antdvNext from 'antdv-next'
+import * as echartsCore from 'echarts/core'
+import * as echartsCharts from 'echarts/charts'
+import * as echartsComponents from 'echarts/components'
+import * as echartsRenderers from 'echarts/renderers'
+import * as vueEcharts from 'vue-echarts'
 
 const params = new URLSearchParams(location.search)
 const theme = params.get('theme') === 'dark' ? 'dark' : 'light'
@@ -114,6 +119,19 @@ function loadChunk(name: string): Promise<Record<string, unknown>> {
     vue,
     antdvNext,
     versions: { vue: vue.version, 'antdv-next': '1.8.5' },
+    // Stand-in for the host's shared ECharts; the real object appears on
+    // window.NginxUI.shared.echarts once loadEcharts() resolves.
+    async loadEcharts() {
+      const echarts = {
+        core: echartsCore,
+        charts: echartsCharts,
+        components: echartsComponents,
+        renderers: echartsRenderers,
+        vueEcharts,
+      }
+      ;(window as any).NginxUI.shared.echarts = echarts
+      return echarts
+    },
   },
   registerPlugin(id: string, def: { setup: (r: unknown) => void }) {
     def.setup({

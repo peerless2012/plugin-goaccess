@@ -24,7 +24,7 @@ A [Nginx UI](https://github.com/0xJacky/nginx-ui) v3 plugin that shows [GoAccess
 
 ## How it works
 
-The plugin runs goaccess with JSON output, keeps the top entries of each panel and serves that summary to the page. The page draws it with the antdv-next components of Nginx UI and with [ECharts](https://echarts.apache.org/) (Apache-2.0), the chart library the Nginx UI dashboard is moving to, so it follows the Nginx UI theme and language. ECharts is loaded on demand in a separate chunk (`chunks/charts.js`) with `echarts/core` and the canvas renderer, registering only the charts and components these panels use.
+The plugin runs goaccess with JSON output, keeps the top entries of each panel and serves that summary to the page. The page draws it with the antdv-next components of Nginx UI and with [ECharts](https://echarts.apache.org/) (Apache-2.0), the chart library the Nginx UI dashboard is moving to, so it follows the Nginx UI theme and language. The plugin does not bundle ECharts. It uses the copy Nginx UI shares with plugins (`window.NginxUI.shared.loadEcharts()`), which needs Nginx UI 3.2.0 or newer. The chart components live in a small separate chunk (`chunks/charts.js`) that is loaded on demand and registers only the charts and components these panels use.
 
 The stored daily statistics contain client IPs and request URLs. They are deleted automatically once older than the retention period (default 1 month), and can be cleared at any time from the report page.
 
@@ -109,9 +109,4 @@ nginx-ui plugin key init --id io.github.peerless2012.goaccess
 
 This plugin is MIT licensed.
 
-It ships third-party components in its browser bundle:
-
-- [ECharts](https://echarts.apache.org/) — Apache License 2.0
-- [vue-echarts](https://github.com/ecomfe/vue-echarts) — MIT
-
-Their notices are in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md), which ships with the package.
+Its browser bundle contains no third-party library code. It draws with the [ECharts](https://echarts.apache.org/) (Apache License 2.0) and [vue-echarts](https://github.com/ecomfe/vue-echarts) (MIT) copies that Nginx UI shares with plugins.

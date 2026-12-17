@@ -96,7 +96,7 @@ fi
 # Not part of the package.
 rm -f "$WEBAPP_OUT_DIR/manifest.webapp.json"
 
-cp plugin.json README.md LICENSE THIRD_PARTY_LICENSES.md "$STAGE/"
+cp plugin.json README.md LICENSE "$STAGE/"
 [[ -f plugin.signer ]] && cp plugin.signer "$STAGE/"
 [[ -f plugin.signer.minisig ]] && cp plugin.signer.minisig "$STAGE/"
 

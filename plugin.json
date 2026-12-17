@@ -4,7 +4,7 @@
   "name": "GoAccess",
   "version": "0.3.0",
   "api_version": 1,
-  "min_nginx_ui_version": "3.1.0",
+  "min_nginx_ui_version": "3.2.0",
   "icon_path": "webapp/dist/icon.svg",
   "description": "View GoAccess traffic reports of your nginx sites inside Nginx UI.",
   "author": "peerless2012",
@@ -44,7 +44,7 @@
     "settings": [
       { "key": "goaccess_path", "type": "text", "display_name": "GoAccess path", "help_text": "Absolute path of the goaccess executable. Leave empty to search PATH.", "default": "" },
       { "key": "cache_minutes", "type": "number", "display_name": "Cache minutes", "help_text": "How long the statistics of the current day are reused. 0 regenerates on every request.", "default": 10 },
-      { "key": "retention_days", "type": "select", "display_name": "Keep statistics for", "help_text": "How long the daily statistics are stored, so they outlive nginx log rotation. Older days are deleted automatically. To delete stored data now, use Cache Management in the "⋯" menu of the report page.", "default": "30", "options": [
+      { "key": "retention_days", "type": "select", "display_name": "Keep statistics for", "help_text": "How long the daily statistics are stored, so they outlive nginx log rotation. Older days are deleted automatically. To delete stored data now, use Cache Management in the \"⋯\" menu of the report page.", "default": "30", "options": [
         { "value": "7", "label": "1 week" },
         { "value": "30", "label": "1 month" },
         { "value": "90", "label": "3 months" },
@@ -69,7 +69,9 @@
     "style_path": "webapp/dist/style.css",
     "shared": {
       "vue": ">=3.5.46 <4",
-      "antdv-next": ">=1.8.3 <2"
+      "antdv-next": ">=1.8.3 <2",
+      "echarts": ">=6.1.0 <7",
+      "vue-echarts": ">=8.3.2 <9"
     },
     "chunks": {
       "charts": "webapp/dist/chunks/charts.js"
