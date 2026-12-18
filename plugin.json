@@ -36,7 +36,7 @@
   },
   "permissions": ["log.files"],
   "permission_reasons": {
-    "log.files": "List the access logs of your sites and pass them to GoAccess. The selected log is analysed for the report. In addition, a background job analyses all access logs every 30 minutes, starting right after install, and stores daily statistics (including top client IPs, URLs and referrers) for 30 days by default. You can change this to 1 week up to 1 year, or unlimited, in the plugin settings."
+    "log.files": "Lists your access logs and runs GoAccess on all of them in the background every 30 minutes, starting right after install. Daily statistics, including top client IPs, URLs and referrers, are stored for 30 days by default (changeable, or unlimited)."
   },
   "screenshots": [
     {
@@ -128,7 +128,7 @@
       "screenshot_captions": { "overview": "Verkehrsübersicht: Besucher, Statuscodes, Besuchszeit, Betriebssysteme und Browser", "overview-zh": "Dieselbe Ansicht mit vereinfachter chinesischer Oberfläche" },
       "description": "Zeigt GoAccess-Zugriffsberichte Ihrer nginx-Websites direkt in Nginx UI an.",
       "permission_reasons": {
-        "log.files": "Listet die Zugriffsprotokolle Ihrer Websites auf und übergibt sie zur Analyse an GoAccess. Das gewählte Protokoll dient dem Bericht. Zusätzlich analysiert ein Hintergrundjob direkt nach der Installation und danach alle 30 Minuten alle Zugriffsprotokolle und speichert tägliche Statistiken (einschließlich der häufigsten Client-IPs, URLs und Referrer), standardmäßig 30 Tage lang. In den Plugin-Einstellungen lässt sich das auf 1 Woche bis 1 Jahr oder unbegrenzt ändern."
+        "log.files": "Listet die Zugriffsprotokolle auf und analysiert alle im Hintergrund mit GoAccess, ab der Installation alle 30 Minuten. Tägliche Statistiken mit häufigsten Client-IPs, URLs und Referrern werden standardmäßig 30 Tage gespeichert (einstellbar, auch unbegrenzt)."
       }
     },
     "es": {
@@ -136,7 +136,7 @@
       "screenshot_captions": { "overview": "Resumen del tráfico: visitantes, códigos de estado, hora de visita, sistemas operativos y navegadores", "overview-zh": "La misma vista con la interfaz en chino simplificado" },
       "description": "Consulte en Nginx UI los informes de acceso de GoAccess de sus sitios nginx.",
       "permission_reasons": {
-        "log.files": "Lista los registros de acceso de sus sitios y los pasa a GoAccess para analizarlos. El registro seleccionado se usa para el informe. Además, una tarea en segundo plano analiza todos los registros de acceso cada 30 minutos, empezando justo después de la instalación, y guarda estadísticas diarias (incluidas las IP de cliente, URL y referentes principales), por defecto durante 30 días. En los ajustes del complemento puede cambiarlo de 1 semana a 1 año, o sin límite."
+        "log.files": "Lista los registros de acceso y analiza todos con GoAccess en segundo plano cada 30 minutos, desde la instalación. Guarda estadísticas diarias con las IP de cliente, URL y referentes principales, por defecto 30 días (configurable, o sin límite)."
       }
     },
     "fr_FR": {
@@ -144,7 +144,7 @@
       "screenshot_captions": { "overview": "Aperçu du trafic : visiteurs, codes d’état, heure de visite, systèmes d’exploitation et navigateurs", "overview-zh": "La même vue avec l’interface en chinois simplifié" },
       "description": "Consultez dans Nginx UI les rapports d’accès GoAccess de vos sites nginx.",
       "permission_reasons": {
-        "log.files": "Liste les journaux d’accès de vos sites et les transmet à GoAccess pour analyse. Le journal choisi sert au rapport. De plus, une tâche en arrière-plan analyse tous les journaux d’accès toutes les 30 minutes, dès l’installation, et enregistre des statistiques quotidiennes (dont les principales adresses IP clientes, URL et référents), par défaut pendant 30 jours. Dans les paramètres du plugin, vous pouvez choisir de 1 semaine à 1 an, ou sans limite."
+        "log.files": "Liste les journaux d’accès et les analyse tous avec GoAccess en arrière-plan toutes les 30 minutes, dès l’installation. Les statistiques quotidiennes (principales IP clientes, URL et référents) sont conservées 30 jours par défaut (réglable, ou sans limite)."
       }
     },
     "ru_RU": {
@@ -152,7 +152,7 @@
       "screenshot_captions": { "overview": "Обзор трафика: посетители, коды ответа, время посещений, операционные системы и браузеры", "overview-zh": "Тот же экран с интерфейсом на упрощённом китайском" },
       "description": "Просмотр отчётов GoAccess о посещаемости ваших сайтов nginx прямо в Nginx UI.",
       "permission_reasons": {
-        "log.files": "Перечисляет журналы доступа ваших сайтов и передаёт их в GoAccess для анализа. Выбранный журнал используется для отчёта. Кроме того, фоновое задание анализирует все журналы доступа каждые 30 минут, начиная сразу после установки, и сохраняет ежедневную статистику (включая самые частые IP-адреса клиентов, URL и источники переходов): по умолчанию 30 дней. В настройках плагина срок можно изменить от 1 недели до 1 года или снять ограничение."
+        "log.files": "Перечисляет журналы доступа и анализирует все через GoAccess в фоне каждые 30 минут, с момента установки. Ежедневная статистика (частые IP клиентов, URL, источники переходов) хранится по умолчанию 30 дней (настраивается, можно без ограничения)."
       }
     },
     "it_IT": {
@@ -160,7 +160,7 @@
       "screenshot_captions": { "overview": "Panoramica del traffico: visitatori, codici di stato, orario delle visite, sistemi operativi e browser", "overview-zh": "La stessa vista con interfaccia in cinese semplificato" },
       "description": "Visualizza in Nginx UI i report di traffico GoAccess dei tuoi siti nginx.",
       "permission_reasons": {
-        "log.files": "Elenca i log di accesso dei tuoi siti e li passa a GoAccess per l’analisi. Il log selezionato serve per il report. Inoltre, un’attività in background analizza tutti i log di accesso ogni 30 minuti, a partire subito dopo l’installazione, e salva statistiche giornaliere (inclusi i principali IP client, URL e referrer), per impostazione predefinita per 30 giorni. Nelle impostazioni del plugin puoi cambiare il periodo da 1 settimana a 1 anno, o senza limite."
+        "log.files": "Elenca i log di accesso e li analizza tutti con GoAccess in background ogni 30 minuti, dall’installazione. Le statistiche giornaliere (principali IP client, URL e referrer) sono salvate 30 giorni per impostazione predefinita (modificabile, o senza limite)."
       }
     },
     "pt_PT": {
@@ -168,7 +168,7 @@
       "screenshot_captions": { "overview": "Resumo do tráfego: visitantes, códigos de estado, hora das visitas, sistemas operativos e navegadores", "overview-zh": "A mesma vista com a interface em chinês simplificado" },
       "description": "Veja no Nginx UI os relatórios de tráfego do GoAccess dos seus sites nginx.",
       "permission_reasons": {
-        "log.files": "Lista os registos de acesso dos seus sites e passa-os ao GoAccess para análise. O registo selecionado é usado no relatório. Além disso, uma tarefa em segundo plano analisa todos os registos de acesso a cada 30 minutos, logo após a instalação, e guarda estatísticas diárias (incluindo os principais IP de clientes, URL e referenciadores), por predefinição durante 30 dias. Nas definições do plugin pode alterar para 1 semana a 1 ano, ou sem limite."
+        "log.files": "Lista os registos de acesso e analisa-os todos com o GoAccess em segundo plano a cada 30 minutos, desde a instalação. As estatísticas diárias (principais IP de clientes, URL e referenciadores) são guardadas 30 dias por predefinição (configurável, ou sem limite)."
       }
     },
     "uk_UA": {
@@ -176,7 +176,7 @@
       "screenshot_captions": { "overview": "Огляд трафіку: відвідувачі, коди стану, час відвідувань, операційні системи та браузери", "overview-zh": "Той самий екран зі спрощеною китайською мовою інтерфейсу" },
       "description": "Переглядайте звіти GoAccess про трафік ваших сайтів nginx просто в Nginx UI.",
       "permission_reasons": {
-        "log.files": "Показує список журналів доступу ваших сайтів і передає їх до GoAccess для аналізу. Вибраний журнал використовується для звіту. Крім того, фонове завдання аналізує всі журнали доступу кожні 30 хвилин, починаючи одразу після встановлення, і зберігає щоденну статистику (зокрема найчастіші IP-адреси клієнтів, URL та джерела переходів): за замовчуванням 30 днів. У налаштуваннях плагіна термін можна змінити від 1 тижня до 1 року або зняти обмеження."
+        "log.files": "Показує журнали доступу й аналізує всі через GoAccess у фоні кожні 30 хвилин, від встановлення. Щоденна статистика (частіші IP клієнтів, URL, джерела переходів) зберігається за замовчуванням 30 днів (налаштовується, можна без обмеження)."
       }
     },
     "tr_TR": {
@@ -184,7 +184,7 @@
       "screenshot_captions": { "overview": "Trafik özeti: ziyaretçiler, durum kodları, ziyaret saati, işletim sistemleri ve tarayıcılar", "overview-zh": "Aynı görünüm, Basitleştirilmiş Çince arayüzle" },
       "description": "nginx sitelerinizin GoAccess trafik raporlarını doğrudan Nginx UI içinde görüntüleyin.",
       "permission_reasons": {
-        "log.files": "Sitelerinizin erişim günlüklerini listeler ve analiz için GoAccess'e iletir. Seçilen günlük rapor için kullanılır. Ayrıca bir arka plan görevi, kurulumdan hemen sonra başlayarak her 30 dakikada bir tüm erişim günlüklerini analiz eder ve günlük istatistikleri (en çok istek yapan istemci IP'leri, URL'ler ve yönlendiren sayfalar dahil) varsayılan olarak 30 gün saklar. Eklenti ayarlarından bunu 1 haftadan 1 yıla kadar veya sınırsız olarak değiştirebilirsiniz."
+        "log.files": "Erişim günlüklerini listeler ve hepsini kurulumdan itibaren her 30 dakikada bir arka planda GoAccess ile analiz eder. Günlük istatistikler (en çok görünen istemci IP'leri, URL'ler, yönlendirenler) varsayılan 30 gün saklanır (ayarlanabilir, sınırsız olabilir)."
       }
     },
     "vi_VN": {
@@ -192,7 +192,7 @@
       "screenshot_captions": { "overview": "Tổng quan lưu lượng: khách truy cập, mã trạng thái, giờ truy cập, hệ điều hành và trình duyệt", "overview-zh": "Cùng màn hình với giao diện tiếng Trung giản thể" },
       "description": "Xem báo cáo lưu lượng GoAccess của các trang nginx ngay trong Nginx UI.",
       "permission_reasons": {
-        "log.files": "Liệt kê nhật ký truy cập của các trang và chuyển cho GoAccess để phân tích. Nhật ký được chọn dùng để tạo báo cáo. Ngoài ra, một tác vụ nền phân tích tất cả nhật ký truy cập mỗi 30 phút, bắt đầu ngay sau khi cài đặt, và lưu thống kê theo ngày (gồm các IP máy khách, URL và trang giới thiệu hàng đầu), mặc định trong 30 ngày. Trong phần cài đặt plugin, bạn có thể đổi từ 1 tuần đến 1 năm hoặc không giới hạn."
+        "log.files": "Liệt kê nhật ký truy cập và phân tích tất cả bằng GoAccess ở nền mỗi 30 phút, từ sau khi cài đặt. Thống kê theo ngày (IP máy khách, URL, trang giới thiệu hàng đầu) được lưu mặc định 30 ngày (có thể đổi, hoặc không giới hạn)."
       }
     },
     "ar": {
@@ -200,7 +200,7 @@
       "screenshot_captions": { "overview": "نظرة عامة على حركة المرور: الزوار ورموز الحالة ووقت الزيارة وأنظمة التشغيل والمتصفحات", "overview-zh": "العرض نفسه بواجهة اللغة الصينية المبسطة" },
       "description": "اعرض تقارير حركة المرور من GoAccess لمواقع nginx الخاصة بك مباشرة داخل Nginx UI.",
       "permission_reasons": {
-        "log.files": "يعرض سجلات الوصول لمواقعك ويمررها إلى GoAccess للتحليل. يُستخدم السجل المحدد لإنشاء التقرير. كما تحلل مهمة في الخلفية جميع سجلات الوصول كل 30 دقيقة بدءًا من لحظة التثبيت، وتحفظ إحصاءات يومية (تشمل أكثر عناوين IP للعملاء وعناوين URL والمراجع تكرارًا) لمدة 30 يومًا افتراضيًا. يمكنك تغيير المدة في إعدادات الملحق من أسبوع واحد إلى سنة، أو بلا حد."
+        "log.files": "يعرض سجلات الوصول ويحللها جميعًا عبر GoAccess في الخلفية كل 30 دقيقة منذ التثبيت. تُحفظ الإحصاءات اليومية (أكثر عناوين IP للعملاء وعناوين URL والمراجع تكرارًا) 30 يومًا افتراضيًا (قابلة للتغيير أو بلا حد)."
       }
     }
   }
