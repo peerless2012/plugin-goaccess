@@ -64,7 +64,8 @@ func main() {
 
 	dataDir := os.Getenv(sdk.EnvPluginDataDir)
 	if dataDir == "" {
-		dataDir = "."
+		sdk.Errorf("goaccess: %s is not set, refusing to start", sdk.EnvPluginDataDir)
+		os.Exit(1)
 	}
 
 	baseCtx, cancel := context.WithCancel(context.Background())

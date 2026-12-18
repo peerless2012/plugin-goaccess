@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -189,7 +190,14 @@ func (g *Generator) locate(cfg config.Config) (string, error) {
 		if err != nil || st.IsDir() {
 			return "", errors.New("goaccess not found at the configured path")
 		}
-		if filepath.Base(cfg.GoaccessPath) != "goaccess" {
+		name := filepath.Base(cfg.GoaccessPath)
+		if runtime.GOOS == "windows" {
+			if strings.EqualFold(filepath.Ext(name), ".exe") {
+				name = name[:len(name)-len(".exe")]
+			}
+			name = strings.ToLower(name)
+		}
+		if name != "goaccess" {
 			return "", errors.New("the configured goaccess path must point to a program named \"goaccess\"")
 		}
 		return cfg.GoaccessPath, nil
